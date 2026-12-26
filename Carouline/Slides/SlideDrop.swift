@@ -29,6 +29,25 @@ struct SlideDrop: DropDelegate {
     /// The types the card takes: this app's own photos, and images.
     static let types: [UTType] = [.json, .image]
 
+    /// What a drop brings: images from another app, or one of this app's own photos.
+    enum Content {
+        case images([NSItemProvider])
+        case held(NSItemProvider)
+
+        /// Images first, since this app's own drag never carries one, while another's can bring any
+        /// JSON along, as a photo's sidecar file in Files.
+        init?(_ providers: [NSItemProvider]) {
+            let images = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
+            if !images.isEmpty {
+                self = .images(images)
+            } else if let held = providers.first(where: { $0.hasItemConformingToTypeIdentifier(UTType.json.identifier) }) {
+                self = .held(held)
+            } else {
+                return nil
+            }
+        }
+    }
+
     func validateDrop(info: DropInfo) -> Bool {
         isEnabled && info.hasItemsConforming(to: Self.types)
     }
@@ -43,7 +62,7 @@ struct SlideDrop: DropDelegate {
         guard cell != nil else {
             return DropProposal(operation: .forbidden)
         }
-        return DropProposal(operation: info.hasItemsConforming(to: [.json]) ? .move : .copy)
+        return DropProposal(operation: info.hasItemsConforming(to: [.image]) ? .copy : .move)
     }
 
     func dropExited(info: DropInfo) {
@@ -58,7 +77,10 @@ struct SlideDrop: DropDelegate {
             return false
         }
         let address = CellAddress(projectID: projectID, slideID: slide.id, index: index)
-        if let provider = info.itemProviders(for: [.json]).first {
+        switch Content(info.itemProviders(for: Self.types)) {
+        case .images(let providers):
+            actions.dropPhotos(IncomingPhoto.dropped(providers), address)
+        case .held(let provider):
             let held = ItemProviderLoading.load(HeldPhoto.self, from: provider)
             let dropHeld = actions.dropHeld
             Task {
@@ -66,13 +88,9 @@ struct SlideDrop: DropDelegate {
                     dropHeld(held, address)
                 }
             }
-            return true
-        }
-        let photos = IncomingPhoto.dropped(info.itemProviders(for: [.image]))
-        guard !photos.isEmpty else {
+        case nil:
             return false
         }
-        actions.dropPhotos(photos, address)
         return true
     }
 
