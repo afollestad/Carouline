@@ -188,18 +188,9 @@ struct ProjectTourHost: ViewModifier {
         tour.visit.isSettled = true
     }
 
-    /// Finishes selecting a layer once one is selected on the strip, and the move hint once the
-    /// selection ends, on Done, a tap beside the slides, or a photo's selection. The hint shows
-    /// only over a selected layer, so waiting for another would hold back the Share tip, as on a
-    /// phone in landscape, where the hint never shows.
     private func finishLayerSteps(from old: LayerAddress?, to new: LayerAddress?) {
-        guard let tour, !gate.isPresenting else {
-            return
-        }
-        if old == nil, new != nil {
-            tour.finish(.selectLayer)
-        } else if old != nil, new == nil, tour.step == .moveLayer {
-            tour.finish(.moveLayer)
+        if let tour, let step = TourVisit.stepFinished(from: old, to: new, at: tour.step, isPresenting: gate.isPresenting) {
+            tour.finish(step)
         }
     }
 }

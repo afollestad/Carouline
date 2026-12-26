@@ -328,6 +328,21 @@ struct TourVisit {
         step != .selectLayer || current == .selectLayer
     }
 
+    /// The step a layer's selection changing from `old` to `new` finishes: selecting a layer once
+    /// one is selected on the strip, not from a sheet over it, and the move hint once the selection
+    /// ends, on Done, a tap beside the slides, a photo's selection, or its layer deleted from an
+    /// open sheet. The hint shows only over a selected layer, so waiting for another would hold
+    /// back the Share tip, as on a phone in landscape, where the hint never shows.
+    static func stepFinished(from old: LayerAddress?, to new: LayerAddress?, at current: TourStep?, isPresenting: Bool) -> TourStep? {
+        if old == nil, new != nil, !isPresenting {
+            .selectLayer
+        } else if old != nil, new == nil, current == .moveLayer {
+            .moveLayer
+        } else {
+            nil
+        }
+    }
+
     /// The step the tour skips on reaching it with nothing to show it on, which would otherwise
     /// hold back the steps after it: the move hint with nothing selected, as when the layer tip
     /// was closed or a visit starts there, placing a photo with an empty tray, as when Gather

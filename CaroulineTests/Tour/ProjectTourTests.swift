@@ -25,6 +25,18 @@ struct ProjectTourTests {
         #expect(!TourVisit.finishes(.selectLayer, at: .layers))
     }
 
+    /// A selection ending finishes the move step even under a sheet, as deleting the layer there
+    /// ends it, but one beginning there isn't a layer tapped on the strip.
+    @Test func finishesTheLayerStepsAsTheSelectionChanges() {
+        let layer = LayerAddress(projectID: UUID(), slideID: UUID(), layerID: UUID())
+        #expect(TourVisit.stepFinished(from: nil, to: layer, at: .selectLayer, isPresenting: false) == .selectLayer)
+        #expect(TourVisit.stepFinished(from: nil, to: layer, at: .selectLayer, isPresenting: true) == nil)
+        for isPresenting in [false, true] {
+            #expect(TourVisit.stepFinished(from: layer, to: nil, at: .moveLayer, isPresenting: isPresenting) == .moveLayer)
+        }
+        #expect(TourVisit.stepFinished(from: layer, to: nil, at: .selectLayer, isPresenting: false) == nil)
+    }
+
     @Test func offersTheTourStepOnceTheScreenSettles() {
         var visit = TourVisit()
         #expect(!visit.offersSettledTip(.addPhotos, current: .addPhotos))
