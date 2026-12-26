@@ -30,9 +30,10 @@ struct SlideLayoutSheet: View {
         LayoutSheet(aspectRatio: project.aspectRatio, current: slide?.layout) { layout in
             slide.map { ProjectLibrary.photosLost(changing: $0, to: layout) } ?? 0
         } onChoose: { layout in
-            if let slide {
-                library.changeLayout(of: slide.id, in: project.id, to: layout)
-            } else {
+            switch purpose {
+            case .change(let slideID):
+                library.changeLayout(of: slideID, in: project.id, to: layout)
+            case .newSlide:
                 let isFirst = library.project(project.id)?.slides.isEmpty ?? false
                 if let slideID = library.addSlide(layout, to: project.id) {
                     onAdd(slideID, isFirst)

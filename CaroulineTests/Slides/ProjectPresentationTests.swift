@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import Carouline
 
@@ -39,6 +40,24 @@ struct ProjectPresentationTests {
         style.stripSize = CGSize(width: 1376, height: 914)
         #expect(!style.prefersSheets(for: layers, isCompact: false, in: project))
         #expect(style.prefersSheets(for: .export, isCompact: true, in: project))
+    }
+
+    /// Deleted in another window, a slide takes the sheet that was changing it along. A new slide's
+    /// stays.
+    @Test func aSlidesSheetsGoWithIt() {
+        let slide = Slide(layout: .single)
+        func shownSheet(for presentation: ProjectPresentation, slides: [Slide]) -> ProjectPresentation? {
+            var presenter = PresentationQueue<ProjectPresentation>()
+            presenter.present(presentation)
+            let project = Project(name: "Duo", aspectRatio: .portrait, slides: slides)
+            return ProjectPresenting(presenter: .constant(presenter), openedStyle: OpenedStyle(), isCompact: true, project: project).shownSheet
+        }
+
+        for presentation in [ProjectPresentation.layers(slide.id), .layout(.change(slide.id))] {
+            #expect(shownSheet(for: presentation, slides: [slide]) == presentation)
+            #expect(shownSheet(for: presentation, slides: []) == nil)
+        }
+        #expect(shownSheet(for: .layout(.newSlide(nil)), slides: []) == .layout(.newSlide(nil)))
     }
 
     private static let cell = CellAddress(projectID: UUID(), slideID: UUID(), index: 0)

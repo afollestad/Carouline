@@ -69,7 +69,7 @@ struct ProjectPresenting {
     @Binding var presenter: PresentationQueue<ProjectPresentation>
     let openedStyle: OpenedStyle
     let isCompact: Bool
-    /// The screen's project, which a slide's layers sheet goes with.
+    /// The screen's project, whose slides' layers and Change Layout sheets go with them.
     let project: Project?
 
     /// Whether `shown` is open, as a presentation modifier reads and dismisses it. A dismissal
@@ -107,16 +107,18 @@ struct ProjectPresenting {
         }
     }
 
-    /// What's open, when it opens as the screen's sheet. A layers sheet goes with its slide, should
-    /// another window delete it, as the slide's own popover would.
+    /// What's open, when it opens as the screen's sheet. A layers sheet, and one changing a slide's
+    /// layout, go with the slide, should another window delete it, as the slide's own popover would.
     var shownSheet: ProjectPresentation? {
         guard let current = presenter.current, current.opensAsSheet(prefersSheets: presentsAsSheets) else {
             return nil
         }
-        if case .layers(let slideID) = current, project?.slides.contains(where: { $0.id == slideID }) != true {
-            return nil
+        switch current {
+        case .layers(let slideID), .layout(.change(let slideID)):
+            return project?.slides.contains { $0.id == slideID } == true ? current : nil
+        default:
+            return current
         }
-        return current
     }
 
     /// The pick open, as the photo picker reads and closes it.
