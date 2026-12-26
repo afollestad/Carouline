@@ -1,10 +1,13 @@
 # shellcheck shell=bash
 # Shared by setup.sh, test.sh and snapshots.sh, which source it after `cd`-ing to the repo root.
 
-# Snapshot baselines only hold on the device they were recorded on, and fail anywhere else, so
-# each suite runs only on its own device. Matches `SnapshotDevice`.
+# Snapshot baselines only hold on the device and the iOS they were recorded on, and fail anywhere
+# else, so each suite runs only on its own device. Matches `SnapshotDevice`.
 snapshot_phone_device="iPhone 18 Pro"
 snapshot_wide_device="iPad mini (A17 Pro)"
+# Change it and `SnapshotDevice.iOSVersion` together, only while recording every baseline again, and
+# to one CI's runners have too.
+snapshot_ios_version="27.0"
 snapshot_suites=(CaroulineTests/SnapshotTests CaroulineTests/WideSnapshotTests)
 
 # Prints the device a snapshot test identifier runs on, or nothing for any other identifier.
@@ -17,6 +20,28 @@ snapshot_device() {
       echo "$snapshot_wide_device"
       ;;
   esac
+}
+
+# Prints the UDID of the simulator to test `$1`, a name or UDID, on: a snapshot suite's device on the
+# baselines' iOS, or any other on the newest iOS that has it. Fails, saying why, without one. Needs
+# simulators.sh.
+test_simulator() {
+  local device=$1
+  local version=""
+  if [ "$device" = "$snapshot_phone_device" ] || [ "$device" = "$snapshot_wide_device" ]; then
+    version=$snapshot_ios_version
+  fi
+  local found
+  found=$(find_simulator "$device" "$version") || return 1
+  if [ -z "$found" ]; then
+    if [ -n "$version" ]; then
+      echo "error: no '$device' simulator on iOS $version, which the snapshot baselines need. Run ./scripts/setup.sh to create it." >&2
+    else
+      echo "error: no available simulator named '$device'. Set SIMULATOR to another." >&2
+    fi
+    return 1
+  fi
+  echo "${found%%$'\t'*}"
 }
 
 # Failed snapshot comparisons write the new image here, and a run's images replace the last
@@ -37,18 +62,12 @@ prepare_snapshot_artifacts() {
 
 # A simulator whose SpringBoard crashes as it boots, as one does on every boot once its wallpaper
 # state goes bad, leaves the test host without a window scene, and every snapshot then fails
-# with "Snapshots need the host app's window scene". Names the crash reports for the simulator
-# named `$1` since `$2`, in seconds since the epoch, and the erase that clears it.
+# with "Snapshots need the host app's window scene". Names the crash reports for simulator
+# `$2`, a UDID, called `$1`, since `$3`, in seconds since the epoch, and the erase that clears it.
 warn_about_springboard_crashes() {
   local device=$1
-  local since=$2
-  local udid
-  # A lookup that fails says nothing about the run, so it never fails one.
-  udid=$(xcrun simctl list devices available -j |
-    jq -r --arg name "$device" '[.devices[][] | select(.name == $name)] | (map(select(.state == "Booted")) + .)[0].udid // empty') || return 0
-  if [ -z "$udid" ]; then
-    return 0
-  fi
+  local udid=$2
+  local since=$3
   local reports
   # A date string, since macOS's `find` reads no `@` epoch.
   reports=$(find "$HOME/Library/Logs/DiagnosticReports" -name 'SpringBoard-*.ips' \

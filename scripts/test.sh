@@ -7,6 +7,8 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
+# shellcheck source=lib/simulators.sh
+source "$repo_root/scripts/lib/simulators.sh"
 # shellcheck source=lib/testing.sh
 source "$repo_root/scripts/lib/testing.sh"
 prepare_snapshot_artifacts
@@ -60,11 +62,27 @@ for test_name in "$@"; do
   done
 done
 
+# Found before any pass, so a missing simulator stops the run here rather than after another's pass.
+simulator_udid=""
+phone_udid=""
+wide_udid=""
+if [ "${#simulator_tests[@]}" -gt 0 ]; then
+  simulator_udid=$(test_simulator "$simulator_name")
+fi
+if [ "${#phone_tests[@]}" -gt 0 ]; then
+  phone_udid=$(test_simulator "$snapshot_phone_device")
+fi
+if [ "${#wide_tests[@]}" -gt 0 ]; then
+  wide_udid=$(test_simulator "$snapshot_wide_device")
+fi
+
+# Runs the flags after simulator `$2`, called `$1`, on it.
 # Parallel testing runs on simulator clones, which boot slowly and shut the original down.
 # Failure diagnostics take a sysdiagnose that stalls every failing run for about ten minutes.
 run_tests() {
   local device=$1
-  shift
+  local udid=$2
+  shift 2
   echo "Testing on $device..."
   local started
   started=$(date +%s)
@@ -72,7 +90,7 @@ run_tests() {
   run_and_format xcodebuild \
     -project Carouline.xcodeproj \
     -scheme Carouline \
-    -destination "platform=iOS Simulator,name=$device" \
+    -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/xcode \
     -testLanguage en \
     -testRegion US \
@@ -80,7 +98,7 @@ run_tests() {
     -collect-test-diagnostics never \
     "$@" \
     test || status=$?
-  warn_about_springboard_crashes "$device" "$started"
+  warn_about_springboard_crashes "$device" "$udid" "$started"
   if [ "$status" -ne 0 ]; then
     exit "$status"
   fi
@@ -89,12 +107,12 @@ run_tests() {
 
 # macOS ships bash 3.2, where `set -u` treats an empty array as unbound, so expand it only when set.
 if [ "${#simulator_tests[@]}" -gt 0 ]; then
-  run_tests "$simulator_name" "${simulator_tests[@]}" ${simulator_skips[@]+"${simulator_skips[@]}"}
+  run_tests "$simulator_name" "$simulator_udid" "${simulator_tests[@]}" ${simulator_skips[@]+"${simulator_skips[@]}"}
 fi
 if [ "${#phone_tests[@]}" -gt 0 ]; then
-  run_tests "$snapshot_phone_device" "${phone_tests[@]}"
+  run_tests "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}"
 fi
 if [ "${#wide_tests[@]}" -gt 0 ]; then
-  run_tests "$snapshot_wide_device" "${wide_tests[@]}"
+  run_tests "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}"
 fi
 echo "Tests passed."

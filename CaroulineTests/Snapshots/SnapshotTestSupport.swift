@@ -9,8 +9,8 @@ import Testing
 import UIKit
 
 /// A simulator baselines are recorded on. Screen size, safe areas and the system's glass
-/// rendering differ between devices, so a baseline only holds on its suite's device. The
-/// scripts pin each suite to it; change them together.
+/// rendering differ between devices and iOS versions, so a baseline only holds on its suite's
+/// device and `iOSVersion`. The scripts pin each suite to both; change them together.
 struct SnapshotDevice: Sendable {
     let name: String
     /// The hardware model, checked instead of the name, since parallel test runs, like Xcode's
@@ -21,6 +21,9 @@ struct SnapshotDevice: Sendable {
     /// Names this device's baselines apart from the phone's, as in `emptyProjects.wide.png`. The test
     /// bundle copies every baseline into one folder, where two suites' same-named tests would collide.
     let baselineName: String?
+
+    /// The iOS every baseline is recorded on, `snapshot_ios_version` in `scripts/lib/testing.sh`.
+    static let iOSVersion = "27.0"
 
     /// `SnapshotTests`' device.
     static let phone = SnapshotDevice(name: "iPhone 18 Pro", modelIdentifier: "iPhone19,2", baselineName: nil)
@@ -126,6 +129,11 @@ private func mismatch(with device: SnapshotDevice, in scene: UIWindowScene) -> S
             This snapshot is recorded on \(device.name) (\(device.modelIdentifier)), not \(model ?? "an unknown device"). \
             Run it through ./scripts/snapshots.sh.
             """
+    }
+    let version = ProcessInfo.processInfo.operatingSystemVersion
+    let iOSVersion = "\(version.majorVersion).\(version.minorVersion)"
+    guard iOSVersion == SnapshotDevice.iOSVersion else {
+        return "Snapshots are recorded on iOS \(SnapshotDevice.iOSVersion), not \(iOSVersion). Run them through ./scripts/snapshots.sh."
     }
     // Text formats with the process locale rather than the SwiftUI environment, so the
     // locale can't be pinned from here; the scripts launch tests with it.

@@ -4,13 +4,13 @@ These rules cover `CaroulineTests/Snapshots/`: `SnapshotTests`, `WideSnapshotTes
 
 ### Running
 
-- Use `./scripts/snapshots.sh`, never a raw `xcodebuild` run. It pins the device and `en_US`, forwards the record mode past the simulator's separate environment, and fails when a filter matches nothing, which otherwise reads as a pass.
+- Use `./scripts/snapshots.sh`, never a raw `xcodebuild` run. It pins the device, its iOS and `en_US`, forwards the record mode past the simulator's separate environment, and fails when a filter matches nothing, which otherwise reads as a pass.
 - Quote focused identifiers, since Swift Testing's end in `()`: `./scripts/snapshots.sh verify 'CaroulineTests/SnapshotTests/emptyProjects()'`.
 - A passing `verify` doesn't prove a baseline is current. `0.99` precision allows 1% of pixels, and a label or button covers far less, so after an intended change `record` and open the new PNGs.
 - Failed comparisons write the new image to `.build/snapshot-failures/`. Compare it with the baseline to see what moved.
 - `record` rewrites every baseline it runs, with encoder noise even when nothing moved, so pass the identifiers of the ones meant to change.
 - A failing or missing baseline can make `xcsift` report an unrelated test as "did not complete (possible crash)". Read the real outcome from the run's result bundle under `.build/xcode/Logs/Test` with `xcrun xcresulttool get test-results summary --path`, and create missing baselines with `record`.
-- Baselines hold only on their suite's device, full screen in portrait, in `en_US`, on the current simulator runtime: `SnapshotTests` on iPhone 18 Pro, and `WideSnapshotTests` on iPad mini (A17 Pro). When an Xcode or runtime update fails them with no code change, re-record and review the diffs.
+- Baselines hold only on their suite's device, full screen in portrait, in `en_US`, on `snapshot_ios_version` in `scripts/lib/testing.sh`: `SnapshotTests` on iPhone 18 Pro, and `WideSnapshotTests` on iPad mini (A17 Pro). Move that version, and `SnapshotDevice.iOSVersion` with it, only while recording every baseline again and reviewing the diffs.
 
 ### Writing
 

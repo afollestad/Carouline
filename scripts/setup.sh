@@ -36,10 +36,10 @@ install_brew_formula skarol/tap/duoctl
 "$repo_root/scripts/install-git-hooks.sh"
 
 # Prints the newest available iOS simulator runtime that can run a device type, or any iOS runtime
-# when no type is given, or nothing.
+# when no type is given, and only iOS `$2` when that is, or nothing.
 newest_ios_runtime() {
   xcrun simctl list runtimes available --json |
-    jq -r --arg type "${1:-}" '[.runtimes[] | select(.platform == "iOS" and ($type == "" or any((.supportedDeviceTypes // [])[]; .identifier == $type)))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty'
+    jq -r --arg type "${1:-}" --arg version "${2:-}" '[.runtimes[] | select(.platform == "iOS" and ($type == "" or any((.supportedDeviceTypes // [])[]; .identifier == $type)) and ($version == "" or .version == $version or (.version | startswith($version + "."))))] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier // empty'
 }
 
 if [ -z "$(newest_ios_runtime)" ]; then
@@ -48,12 +48,12 @@ if [ -z "$(newest_ios_runtime)" ]; then
 fi
 
 # Creates a simulator by this name unless one is there, since the run, test, snapshot and screenshot
-# scripts find their devices by name and fail without them. It goes on the newest runtime that can
-# run the device, which xcodebuild picks for a destination named without an OS and where the
-# snapshot baselines are recorded. That isn't always the newest iOS: Xcode 27.1's iOS 27.1 runtime
-# runs only iPhone Duo.
+# scripts find their devices by name and fail without them. It goes on iOS `$2`, or else on the
+# newest runtime that can run the device. That isn't always the newest iOS: Xcode 27.1's iOS 27.1
+# runtime runs only iPhone Duo.
 create_simulator() {
   local name=$1
+  local version=${2:-}
   local device_type runtime
   device_type=$(xcrun simctl list devicetypes --json |
     jq -r --arg name "$name" 'first(.devicetypes[] | select(.name == $name) | .identifier) // empty')
@@ -61,7 +61,11 @@ create_simulator() {
     echo "error: this Xcode has no '$name' simulator. Update Xcode and rerun this script." >&2
     exit 1
   fi
-  runtime=$(newest_ios_runtime "$device_type")
+  runtime=$(newest_ios_runtime "$device_type" "$version")
+  if [ -z "$runtime" ] && [ -n "$version" ]; then
+    echo "warning: skipping the $name simulator, since the iOS $version runtime its tests need isn't installed. Install it with 'xcodebuild -downloadPlatform iOS -buildVersion $version' and rerun this script." >&2
+    return
+  fi
   if [ -z "$runtime" ]; then
     # A Mac can have a device type without a runtime that runs it, like iPhone Duo without the
     # iOS 27.1 runtime, and only the scripts that use the device need it.
@@ -70,15 +74,15 @@ create_simulator() {
   fi
   if xcrun simctl list devices available --json |
     jq -e --arg runtime "$runtime" --arg name "$name" '(.devices[$runtime] // []) | any(.name == $name)' >/dev/null; then
-    echo "$name simulator already exists"
+    echo "$name simulator already exists${version:+ on iOS $version}"
     return
   fi
   xcrun simctl create "$name" "$device_type" "$runtime" >/dev/null
-  echo "Created $name simulator"
+  echo "Created $name simulator${version:+ on iOS $version}"
 }
 
-create_simulator "$snapshot_phone_device"
-create_simulator "$snapshot_wide_device"
+create_simulator "$snapshot_phone_device" "$snapshot_ios_version"
+create_simulator "$snapshot_wide_device" "$snapshot_ios_version"
 for device in "${screenshot_devices[@]}"; do
   create_simulator "$device"
 done
