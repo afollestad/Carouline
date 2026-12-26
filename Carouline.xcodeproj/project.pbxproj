@@ -374,7 +374,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Carouline uses the camera to take photos for your slides.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Carouline saves your slides to your photo library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Carouline reads your photo library to bring in images for collages and carousels.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Carouline reads your photo library to bring back photos whose copies went missing from your projects.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -412,7 +412,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Carouline uses the camera to take photos for your slides.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Carouline saves your slides to your photo library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Carouline reads your photo library to bring in images for collages and carousels.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Carouline reads your photo library to bring back photos whose copies went missing from your projects.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
