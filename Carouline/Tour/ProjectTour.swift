@@ -404,8 +404,28 @@ nonisolated struct TourTargets: Equatable {
         guard let middle = untaken ?? middles.first else {
             return nil
         }
+        return fingertip(at: middle, on: canvas)
+    }
+
+    /// A fingertip's square in the middle of the layer the layer tip points at, the top one, held
+    /// to the slide, in `canvas`'s space. Its whole frame can run past the slide, and take the tip
+    /// off screen with it.
+    static func layerTarget(on slide: Slide, canvas: LayerCanvas) -> CGRect? {
+        slide.layers.last.map { layer in
+            let frame = LayerGeometry.frame(of: layer, canvas: canvas.size, span: canvas.span)
+            let target = fingertip(at: CGPoint(x: frame.midX, y: frame.midY), on: canvas)
+            return CGRect(
+                x: min(max(target.minX, 0), canvas.size.width - target.width),
+                y: min(max(target.minY, 0), canvas.size.height - target.height),
+                width: target.width,
+                height: target.height
+            )
+        }
+    }
+
+    private static func fingertip(at point: CGPoint, on canvas: LayerCanvas) -> CGRect {
         let side = LayerGeometry.minimumTarget * canvas.screenPoint
-        return CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side)
+        return CGRect(x: point.x - side / 2, y: point.y - side / 2, width: side, height: side)
     }
 }
 

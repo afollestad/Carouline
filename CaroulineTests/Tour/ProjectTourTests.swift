@@ -147,6 +147,19 @@ struct ProjectTourTests {
         #expect(TourTargets.photoTarget(on: Slide(layout: .grid), canvas: canvas) == nil)
     }
 
+    /// However large the layer, or far off the slide, so its tip shows on the slide.
+    @Test func pointsAtALayerOnTheSlide() throws {
+        func target(_ placement: LayerPlacement) throws -> CGRect {
+            let layer = Layer(content: .image(ImageLayer(image: photo())), placement: placement)
+            return try #require(TourTargets.layerTarget(on: Slide(layout: .single, layers: [layer]), canvas: canvas))
+        }
+        let side = LayerGeometry.minimumTarget
+
+        #expect(try target(LayerPlacement(centerX: 0.5, centerY: 0.5, scale: 4)) == CGRect(x: 128, y: 165.5, width: side, height: side))
+        #expect(try target(LayerPlacement(centerX: 1, centerY: 0)) == CGRect(x: 256, y: 0, width: side, height: side))
+        #expect(TourTargets.layerTarget(on: Slide(layout: .single), canvas: canvas) == nil)
+    }
+
     private func photo() -> PlacedImage {
         PlacedImage(assetIdentifier: nil, pixelWidth: 2048, pixelHeight: 1536)
     }

@@ -24,8 +24,8 @@ extension SlideCard {
         if let tour {
             if let tip = tour.photoTip(on: slide.id), let target = TourTargets.photoTarget(on: slide, canvas: canvas) {
                 pointingTip(tip, at: target, anchor: tour.anchor(.photo))
-            } else if let tip = tour.layerTip(on: slide.id), let layer = slide.layers.last {
-                pointingTip(tip, at: LayerGeometry.frame(of: layer, canvas: size, span: slide.span), anchor: tour.anchor(.layer))
+            } else if let tip = tour.layerTip(on: slide.id), let target = TourTargets.layerTarget(on: slide, canvas: canvas) {
+                pointingTip(tip, at: target, anchor: tour.anchor(.layer))
             }
         }
     }
@@ -69,8 +69,8 @@ extension SlideCard {
     }
 
     /// `tip` pointing at `target`, in the slide's space: below it when it's in the slide's upper
-    /// half, and above it otherwise, where there's more room, so it never covers what it asks the
-    /// user to tap.
+    /// half, and above it otherwise, where there's more room, so it never covers where it asks the
+    /// user to tap, though it can cover the rest of a large layer.
     private func pointingTip(_ tip: any Tip, at target: CGRect, anchor: TourAnchor) -> some View {
         let isBelow = target.midY <= size.height / 2
         let alignment: Alignment = isBelow ? .top : .bottom
