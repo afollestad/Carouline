@@ -9,6 +9,8 @@ import SwiftUI
 struct ExportSheet: View {
     let project: Project
     let exporter: any SlideExporting
+    /// Reports a save that failed, which can outlast the sheet.
+    let library: ProjectLibrary
     @State private var phase = Phase.preparing
     @State private var saving = SaveState.idle
     /// How tall the title bar and the content are, which the sheet and the popover fit, rather than
@@ -35,7 +37,6 @@ struct ExportSheet: View {
         case saving
         case saved
         case denied
-        case failed
     }
 
     var body: some View {
@@ -85,6 +86,8 @@ struct ExportSheet: View {
         // Taller only shows blank space, and content taller than the screen scrolls in a sheet
         // already at its full height.
         .presentationDetents([.height(height)])
+        // The close button still works, or a save that never returned would leave no way out.
+        .interactiveDismissDisabled(saving == .saving)
         .foregroundStyle(Color.primary)
         .tint(.accentColor)
     }
@@ -128,10 +131,6 @@ struct ExportSheet: View {
             .padding(.horizontal)
             if saving == .denied {
                 deniedNote
-            } else if saving == .failed {
-                Text("Carouline couldn't save the slides. Try again.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.primary)
             }
         }
         .padding(.vertical)
@@ -203,7 +202,7 @@ struct ExportSheet: View {
     @ViewBuilder
     private var saveLabel: some View {
         switch saving {
-        case .idle, .denied, .failed:
+        case .idle, .denied:
             Label("Save to Photos", systemImage: "square.and.arrow.down")
         case .saving:
             Label {
@@ -240,7 +239,8 @@ struct ExportSheet: View {
         } catch PhotoSaveError.denied {
             saving = .denied
         } catch {
-            saving = .failed
+            saving = .idle
+            library.failure = LibraryFailure(kind: .saveSlides, error: error)
         }
     }
 }
@@ -255,7 +255,8 @@ struct ExportSheet: View {
                     windowID: UUID()
                 ) { image, _, size in
                     SampleImages.image(for: image, maxPixelSize: Int(max(size.width, size.height)))
-                }
+                },
+                library: ProjectLibrary(store: MockProjectStore())
             )
             .environment(\.photoSaver, MockPhotoSaver())
         }

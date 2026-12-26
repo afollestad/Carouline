@@ -10,6 +10,7 @@ import SwiftUI
 struct ProjectToolbar: ToolbarContent {
     let project: Project
     let exporter: SlideExporter
+    let library: ProjectLibrary
     @Binding var isExporting: Bool
     let onShare: () -> Void
     @Binding var presenter: PresentationQueue<ProjectPresentation>
@@ -27,7 +28,7 @@ struct ProjectToolbar: ToolbarContent {
             .disabled(project.slides.isEmpty)
             .accessibilityHint("Saves the slides to Photos or shares them to another app")
             .popover(isPresented: $isExporting) {
-                ExportSheet(project: project, exporter: exporter)
+                ExportSheet(project: project, exporter: exporter, library: library)
                     .frame(idealWidth: 420)
                     .reports(.export, to: $presenter)
                     .countsAsPopover()
@@ -46,6 +47,7 @@ struct ProjectToolbar: ToolbarContent {
                         paths: ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory),
                         windowID: UUID()
                     ),
+                    library: ProjectLibrary(store: MockProjectStore()),
                     isExporting: $isExporting,
                     onShare: { isExporting = true },
                     presenter: .constant(PresentationQueue())

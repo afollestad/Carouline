@@ -21,7 +21,7 @@ final class ProjectLibrary {
     var importingLayers: [UUID: Int] = [:]
     /// Projects with photos on their way into the tray, and how many each.
     var importingTray: [UUID: Int] = [:]
-    /// The last write or import that failed, until someone shows it.
+    /// The last write, import or save to Photos that failed, until someone shows it.
     var failure: LibraryFailure?
 
     @ObservationIgnored let store: any ProjectStoring
@@ -227,6 +227,8 @@ struct LibraryFailure: Identifiable {
         case importPhoto
         /// A missing photo that couldn't come back from the library.
         case restorePhoto
+        /// Exported slides that Photos didn't take.
+        case saveSlides
     }
 
     let id = UUID()
@@ -238,6 +240,7 @@ struct LibraryFailure: Identifiable {
         case .write: "Couldn't Save Changes"
         case .importPhoto: "Couldn't Add Photo"
         case .restorePhoto: "Couldn't Restore Photo"
+        case .saveSlides: "Couldn't Save Slides"
         }
     }
 
@@ -255,11 +258,14 @@ struct LibraryFailure: Identifiable {
                 "The original isn't shared with Carouline, or it's gone from your library. Allow it in Settings, or choose another photo."
             case nil: "Carouline couldn't read the original from your photo library. Try again later."
             }
+        case .saveSlides where Self.isUnwritten(error):
+            "Carouline couldn't save the slides to Photos. Free up some space on this device, then try again."
+        case .saveSlides: "Carouline couldn't save the slides to Photos. Try again."
         }
     }
 
-    /// Whether `error`, or one under it, is a copy that couldn't be written, as on a full device,
-    /// rather than a photo that couldn't be read. ImageIO says only that it couldn't write.
+    /// Whether `error`, or one under it, is a photo or slide that couldn't be written, as on a full
+    /// device, rather than one that couldn't be read. ImageIO says only that it couldn't write.
     private nonisolated static func isUnwritten(_ error: any Error) -> Bool {
         if case ImageImporter.ImportError.unwritable = error {
             return true

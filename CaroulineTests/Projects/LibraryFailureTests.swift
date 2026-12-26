@@ -10,7 +10,7 @@ import Testing
 
 @MainActor
 struct LibraryFailureTests {
-    /// A full device isn't the photo's fault, so neither message says it couldn't be read.
+    /// A full device isn't the photo's fault, and trying again there does nothing until there's room.
     @Test(arguments: [
         ImageImporter.ImportError.unwritable,
         CocoaError(.fileWriteOutOfSpace),
@@ -19,9 +19,15 @@ struct LibraryFailureTests {
         CocoaError(.fileWriteUnknown, userInfo: [NSUnderlyingErrorKey: POSIXError(.ENOSPC)])
     ] as [any Error])
     func saysWhenACopyCouldntBeSaved(_ error: any Error) {
-        for kind in [LibraryFailure.Kind.importPhoto, .restorePhoto] {
+        for kind in [LibraryFailure.Kind.importPhoto, .restorePhoto, .saveSlides] {
             #expect(LibraryFailure(kind: kind, error: error).message.contains("Free up some space"))
         }
+    }
+
+    @Test func saysWhenSlidesDidntReachPhotos() {
+        let failure = LibraryFailure(kind: .saveSlides, error: CocoaError(.fileWriteUnknown))
+        #expect(failure.title == "Couldn't Save Slides")
+        #expect(failure.message == "Carouline couldn't save the slides to Photos. Try again.")
     }
 
     @Test(arguments: [ImageImporter.ImportError.unreadable, CocoaError(.fileReadUnknown), URLError(.notConnectedToInternet)] as [any Error])

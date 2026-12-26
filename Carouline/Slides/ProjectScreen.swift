@@ -147,6 +147,7 @@ struct ProjectScreen: View {
         ProjectToolbar(
             project: project,
             exporter: exporter,
+            library: library,
             // On a compact width it comes from the screen's sheet.
             isExporting: presenting.presentsAsSheets ? .constant(false) : presenting.isPresenting(.export),
             onShare: {
@@ -209,7 +210,7 @@ struct ProjectScreen: View {
             layoutSheet(for: purpose, in: project)
                 .reports(item, to: $presenter)
         case .export:
-            ExportSheet(project: project, exporter: exporter)
+            ExportSheet(project: project, exporter: exporter, library: library)
                 .reports(item, to: $presenter)
         case .layers(let slideID):
             // Reports itself, after its own saves.

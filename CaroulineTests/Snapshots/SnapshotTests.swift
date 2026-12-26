@@ -430,13 +430,13 @@ extension ScreenSnapshotting {
             return SampleImages.image(for: image, maxPixelSize: Int(max(size.width, size.height)))
         }
         let result = try await exporter.export(project)
-        return ExportSheet(project: project, exporter: FinishedExport(result: result))
+        return ExportSheet(project: project, exporter: FinishedExport(result: result), library: ProjectLibrary(store: MockProjectStore()))
             .environment(\.photoSaver, MockPhotoSaver())
     }
 
     /// `project`'s export sheet while its slides are still being written.
     func preparingExportSheet(_ project: Project) -> some View {
-        ExportSheet(project: project, exporter: PendingExport())
+        ExportSheet(project: project, exporter: PendingExport(), library: ProjectLibrary(store: MockProjectStore()))
             .environment(\.photoSaver, MockPhotoSaver())
     }
 
