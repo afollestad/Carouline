@@ -9,12 +9,9 @@ source "$repo_root/scripts/lib/simulators.sh"
 
 usage="usage: $0 [-b|--build] [-s|--simulator] [-d|--device <name or UDID>] [-- <launch arguments>]"
 build_first=0
-# A reachable iPhone or iPad runs the app ahead of the simulator, unless `-s` or a set `SIMULATOR`
-# asks for the simulator.
+# A reachable iPhone or iPad runs the app ahead of the simulator, unless `-s`, or a set `SIMULATOR`
+# without `-d`, asks for the simulator.
 simulator_only=0
-if [ -n "${SIMULATOR:-}" ]; then
-  simulator_only=1
-fi
 # `-d` picks a device or simulator by name or UDID.
 requested_device=""
 # Everything after `--` goes to the app as launch arguments, such as `-DebugSampleProjects YES`.
@@ -50,6 +47,9 @@ while [ $# -gt 0 ]; do
       ;;
   esac
 done
+if [ -n "${SIMULATOR:-}" ] && [ -z "$requested_device" ]; then
+  simulator_only=1
+fi
 
 bundle_id="com.afollestad.Carouline"
 
