@@ -67,9 +67,8 @@ jobs:
         with:
           name: xcode-test-logs
           path: |
-            .build/xcode/Logs/Test
+            .build/test-results
             .build/snapshot-failures
-            **/*.xcresult
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 7

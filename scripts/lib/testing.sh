@@ -86,18 +86,43 @@ warn_about_springboard_crashes() {
   fi
 }
 
+# Prints the path for the result bundle of the run called `$1`, clearing the last one's, since
+# xcodebuild refuses a path that exists.
+fresh_result_bundle() {
+  local bundle="$PWD/.build/test-results/$1.xcresult"
+  rm -rf "$bundle"
+  mkdir -p "${bundle%/*}"
+  echo "$bundle"
+}
+
 # xcodebuild exits 0 when an identifier matches nothing or a test is skipped, which would
-# read as a pass. Matches Swift Testing's own console lines in the raw log, which xcodebuild
-# prints with parallel testing off.
+# read as a pass. Checks raw log `$1` for Swift Testing's own lines on skipped tests, which
+# xcodebuild prints with parallel testing off, and result bundle `$2` for each `-only-testing:`
+# flag after them, whatever else ran beside it.
 require_every_test_ran() {
   local raw_log=$1
+  local bundle=$2
+  shift 2
   if grep -Eq "^➜ Test .+ skipped" "$raw_log"; then
     echo "error: some tests were skipped:" >&2
     grep -E "^➜ Test .+ skipped" "$raw_log" >&2
     exit 1
   fi
-  if ! grep -Eq "^✔ Test run with [1-9][0-9]* tests? " "$raw_log"; then
-    echo "error: no tests ran. Check the test identifiers." >&2
+  # From the URLs, since `nodeIdentifier` leaves out the bundle. A parameterized test's cases end
+  # in `?args=`.
+  local ran
+  ran=$(xcrun xcresulttool get test-results tests --path "$bundle" --compact |
+    jq -r '.. | .nodeIdentifierURL? // empty | sub("^test://com\\.apple\\.xcode/[^/]+/"; "") | sub("\\?.*"; "")')
+  local flag
+  local missing=()
+  for flag in "$@"; do
+    if [[ $flag == -only-testing:* ]] && ! grep -Fxq -- "${flag#-only-testing:}" <<<"$ran"; then
+      missing+=("${flag#-only-testing:}")
+    fi
+  done
+  if [ "${#missing[@]}" -gt 0 ]; then
+    echo "error: these matched no tests. A test's identifier ends in its parentheses, such as 'CaroulineTests/SlideTests/name()'." >&2
+    printf '  %s\n' "${missing[@]}" >&2
     exit 1
   fi
 }

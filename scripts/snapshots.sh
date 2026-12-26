@@ -101,14 +101,15 @@ run_and_format() {
   return "$status"
 }
 
-# Runs the `-only-testing` flags after simulator `$2`, of device `$1`, on it. Text formats with the process
-# locale, so tests launch in the one the baselines use. Parallel testing boots slow simulator
-# clones, and failure diagnostics take a sysdiagnose that stalls every failing run for about
-# ten minutes.
+# Runs the `-only-testing` flags after simulator `$2`, of device `$1`, on it, leaving the results in
+# bundle `$3`. Text formats with the process locale, so tests launch in the one the baselines use.
+# Parallel testing boots slow simulator clones, and failure diagnostics take a sysdiagnose that
+# stalls every failing run for about ten minutes.
 run_snapshot_tests() {
   local device=$1
   local udid=$2
-  shift 2
+  local bundle=$3
+  shift 3
   local started
   started=$(date +%s)
   local status=0
@@ -117,6 +118,7 @@ run_snapshot_tests() {
     -scheme Carouline \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/xcode \
+    -resultBundlePath "$bundle" \
     -testLanguage en \
     -testRegion US \
     -parallel-testing-enabled NO \
@@ -145,13 +147,16 @@ require_every_snapshot_recorded() {
 
 run_verify() {
   export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=missing
+  local bundle
   if [ "${#phone_tests[@]}" -gt 0 ]; then
-    run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}"
-    require_every_test_ran "$raw_log"
+    bundle=$(fresh_result_bundle "verify-$snapshot_phone_device")
+    run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "$bundle" "${phone_tests[@]}"
+    require_every_test_ran "$raw_log" "$bundle" "${phone_tests[@]}"
   fi
   if [ "${#wide_tests[@]}" -gt 0 ]; then
-    run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}"
-    require_every_test_ran "$raw_log"
+    bundle=$(fresh_result_bundle "verify-$snapshot_wide_device")
+    run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "$bundle" "${wide_tests[@]}"
+    require_every_test_ran "$raw_log" "$bundle" "${wide_tests[@]}"
   fi
 }
 
@@ -169,11 +174,13 @@ export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all
 set +e
 record_status=0
 if [ "${#phone_tests[@]}" -gt 0 ]; then
-  run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}" || record_status=$?
+  run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "$(fresh_result_bundle "record-$snapshot_phone_device")" "${phone_tests[@]}" ||
+    record_status=$?
   require_every_snapshot_recorded "$snapshot_phone_device"
 fi
 if [ "${#wide_tests[@]}" -gt 0 ]; then
-  run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}" || record_status=$?
+  run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "$(fresh_result_bundle "record-$snapshot_wide_device")" "${wide_tests[@]}" ||
+    record_status=$?
   require_every_snapshot_recorded "$snapshot_wide_device"
 fi
 set -e

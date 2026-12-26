@@ -84,6 +84,8 @@ run_tests() {
   local udid=$2
   shift 2
   echo "Testing on $device..."
+  local bundle
+  bundle=$(fresh_result_bundle "test-$device")
   local started
   started=$(date +%s)
   local status=0
@@ -92,6 +94,7 @@ run_tests() {
     -scheme Carouline \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/xcode \
+    -resultBundlePath "$bundle" \
     -testLanguage en \
     -testRegion US \
     -parallel-testing-enabled NO \
@@ -102,7 +105,7 @@ run_tests() {
   if [ "$status" -ne 0 ]; then
     exit "$status"
   fi
-  require_every_test_ran "$raw_log"
+  require_every_test_ran "$raw_log" "$bundle" "$@"
 }
 
 # macOS ships bash 3.2, where `set -u` treats an empty array as unbound, so expand it only when set.
