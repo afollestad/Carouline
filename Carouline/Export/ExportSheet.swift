@@ -9,7 +9,7 @@ import SwiftUI
 struct ExportSheet: View {
     let project: Project
     let exporter: any SlideExporting
-    /// Reports a save that failed, which can outlast the sheet.
+    /// Reports a failed save, which can outlast the sheet, and holds background time while saving.
     let library: ProjectLibrary
     @State private var phase = Phase.preparing
     @State private var saving = SaveState.idle
@@ -233,6 +233,8 @@ struct ExportSheet: View {
 
     private func save(_ files: [URL]) async {
         saving = .saving
+        library.backgroundTime.hold()
+        defer { library.backgroundTime.release() }
         do {
             try await photoSaver.save(files)
             saving = .saved

@@ -5,9 +5,9 @@
 
 import UIKit
 
-/// Asks iOS to keep the app running while photos are on their way in or changes are being saved,
-/// for the half minute or so it allows once the app leaves the screen. Suspended in the middle of
-/// an import, and then closed, the app would lose the photo without a word.
+/// Asks iOS to keep the app running while photos are on their way in, or changes or exported slides
+/// are being saved, for the half minute or so it allows once the app leaves the screen. Suspended in
+/// the middle of an import, and then closed, the app would lose the photo without a word.
 final class BackgroundTime {
     /// Begins a background task, given what to run if iOS cuts it short. Returns what ends it, or
     /// nil if iOS refuses one.
