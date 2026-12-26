@@ -164,7 +164,7 @@ struct ProjectLibraryLayersTests {
         await library.flush()
         let saves = await store.saves
 
-        library.setPlacement(LayerPlacement(centerX: 3, scale: 9), at: address(layer, projectID, slideID))
+        library.setPlacement(LayerPlacement(centerX: 3.25, scale: 9), at: address(layer, projectID, slideID))
         library.setPlacement(LayerPlacement(centerX: 1, scale: 4), at: address(layer, projectID, slideID))
         library.saveLayer(try #require(layers(library, projectID, slideID).first), in: slideID, of: projectID)
         await library.flush()

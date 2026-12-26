@@ -56,6 +56,17 @@ struct LayerSessionTests {
         #expect(session.livePlacement == LayerPlacement(centerX: 0, centerY: 1, scale: LayerPlacement.scales.upperBound))
     }
 
+    @Test func aDragPastTheRightEdgeRestsThere() {
+        let session = session()
+
+        session.move(layer, by: LayerGesture(drag: drag(500, 0)), on: canvas)
+        #expect(session.livePlacement?.centerX == 1)
+        _ = session.endMoving()
+        session.move(layer, by: LayerGesture(drag: drag(1400, 0)), on: LayerCanvas(size: CGSize(width: 1200, height: 400), span: 3))
+
+        #expect(session.livePlacement?.centerX == 3)
+    }
+
     @Test func endingAGestureHandsOverItsPlacementAndStartsTheNextAfresh() {
         let session = session()
         session.move(layer, by: LayerGesture(drag: drag(40, 0)), on: canvas)

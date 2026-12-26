@@ -29,7 +29,7 @@ nonisolated struct Layer: Codable, Hashable, Identifiable, Sendable {
 
     /// The layer kept within range on a slide `span` slides wide, its scale within its own
     /// `LayerGeometry.scales(of:)`, so it never shrinks to nothing. Keep a placement in range only
-    /// through here, which knows the layer's size.
+    /// through here or `moved(to:span:)`, which know the layer's size.
     func clamped(span: Int) -> Layer {
         var layer = self
         layer.placement = placement.clamped(span: span, scales: LayerGeometry.scales(of: self))
@@ -37,6 +37,17 @@ nonisolated struct Layer: Codable, Hashable, Identifiable, Sendable {
             layer.content = .image(image.clamped())
         }
         return layer
+    }
+
+    /// The layer moved to `placement` and kept in range, resting at the slide's end if it's past it,
+    /// where `clamped(span:)` would wrap it back onto the last slide.
+    func moved(to placement: LayerPlacement, span: Int) -> Layer {
+        var layer = self
+        layer.placement = placement
+        if placement.centerX.isFinite {
+            layer.placement.centerX = min(placement.centerX, Double(max(1, span)))
+        }
+        return layer.clamped(span: span)
     }
 }
 

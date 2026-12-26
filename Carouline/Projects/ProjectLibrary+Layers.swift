@@ -183,9 +183,7 @@ extension ProjectLibrary {
               let layer = slide.layers.first(where: { $0.id == address.layerID }) else {
             return
         }
-        var moved = layer
-        moved.placement = placement
-        let placement = moved.clamped(span: slide.span).placement
+        let placement = layer.moved(to: placement, span: slide.span).placement
         guard layer.placement != placement else {
             return
         }

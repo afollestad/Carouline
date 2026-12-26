@@ -153,6 +153,13 @@ struct LayerTests {
         #expect(LayerPlacement(centerX: 1.75).clamped(span: 5).centerX == 1.75)
     }
 
+    @Test func aLayerMovedPastTheEndRestsThereUnlessItsCenterIsNotFinite() {
+        let layer = Layer(content: .text(TextLayer(text: "Hi")))
+
+        #expect(layer.moved(to: LayerPlacement(centerX: 2.3), span: 2).placement.centerX == 2)
+        #expect(layer.moved(to: LayerPlacement(centerX: .infinity), span: 2).placement.centerX == LayerPlacement.middle(ofSpan: 2).centerX)
+    }
+
     @Test func newTextReadsOnItsSlide() {
         #expect(TextLayer(on: .white).color == .black)
         #expect(TextLayer(on: .black).color == .white)

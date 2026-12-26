@@ -198,6 +198,8 @@ struct LayerDraftTests {
         session.commitPlacement(LayerPlacement(centerX: 0.3, scale: 9), at: address(layer), to: library)
 
         #expect(session.draft?.placement == LayerPlacement(centerX: 0.3, scale: LayerPlacement.scales.upperBound))
+        session.commitPlacement(LayerPlacement(centerX: 1.2), at: address(layer), to: library)
+        #expect(session.draft?.placement.centerX == 1)
         #expect(saved(layer) == nil)
     }
 

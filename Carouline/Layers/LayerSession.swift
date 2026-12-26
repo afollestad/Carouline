@@ -146,9 +146,8 @@ final class LayerSession {
             held.quarterTurn = LayerSnapping.snapped(start, on: canvas, previous: LayerSnap(), moves: false, turns: true).snap.quarterTurn
             isTurning = true
         }
-        var placed = layer
-        placed.placement = placement
-        let snapped = LayerSnapping.snapped(placed.clamped(span: canvas.span).placement, on: canvas, previous: held, moves: moves, turns: turns)
+        let moved = layer.moved(to: placement, span: canvas.span).placement
+        let snapped = LayerSnapping.snapped(moved, on: canvas, previous: held, moves: moves, turns: turns)
         if snapped.snap.takesHold(after: held) {
             snapsTaken += 1
         }
@@ -246,8 +245,7 @@ final class LayerSession {
     func commitPlacement(_ placement: LayerPlacement, at address: LayerAddress, to library: ProjectLibrary) {
         if isDraftNew, draftLayerID == address.layerID {
             let span = library.project(address.projectID)?.slides.first { $0.id == address.slideID }?.span ?? 1
-            draft?.placement = placement
-            draft = draft?.clamped(span: span)
+            draft = draft?.moved(to: placement, span: span)
         } else {
             library.setPlacement(placement, at: address)
         }
