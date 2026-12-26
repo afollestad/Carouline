@@ -19,6 +19,8 @@ struct LayerDraftEditing: ViewModifier {
     /// Ends anything else of the editor's own as its page goes, before the draft is saved.
     var onLeave: () -> Void = {}
     @State private var isConfirmingDelete = false
+    /// Kept from when it asked, since the layer is gone while the question is still closing.
+    @State private var deletionMessage: String?
 
     func body(content: Content) -> some View {
         content
@@ -68,15 +70,9 @@ struct LayerDraftEditing: ViewModifier {
         library.layer(at: address) == nil && !(session.isDraftNew && session.draftLayerID == address.layerID)
     }
 
-    private var isPicture: Bool {
-        if case .image = page {
-            return true
-        }
-        return false
-    }
-
     private var deleteButton: some View {
         Button("Delete Layer", systemImage: "trash", role: .destructive) {
+            deletionMessage = library.layer(at: address)?.deletionMessage
             isConfirmingDelete = true
         }
         // Red for a destructive item, rather than the sheet's accent, which washes out on the glass.
@@ -85,7 +81,7 @@ struct LayerDraftEditing: ViewModifier {
         .confirmationPopover(
             "Delete Layer?",
             isPresented: $isConfirmingDelete,
-            message: isPicture ? "Its picture is removed from the project. The original stays in your photo library." : nil
+            message: deletionMessage
         ) {
             Button("Delete Layer", role: .destructive) {
                 delete(address)

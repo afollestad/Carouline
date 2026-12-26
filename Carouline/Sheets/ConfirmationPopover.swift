@@ -189,7 +189,7 @@ private struct ClosingReader: UIViewControllerRepresentable {
     .confirmationPopover(
         "Delete Layer?",
         isPresented: $isPresented,
-        message: "Its picture is removed from the project. The original stays in your photo library."
+        message: "Its picture is removed from the project. The original photo stays in your library."
     ) {
         Button("Delete Layer", role: .destructive) {}
     }

@@ -295,7 +295,7 @@ private struct ProjectRow: View {
         .confirmationPopover(
             "Delete “\(project.name)”?",
             isPresented: $isConfirmingDelete,
-            message: "Its slides and the copies of its photos are deleted. The originals stay in your photo library."
+            message: project.deletionMessage
         ) {
             Button("Delete Project", role: .destructive, action: onDelete)
         }

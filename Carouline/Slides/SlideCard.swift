@@ -14,6 +14,8 @@ struct SlideCard: View {
     /// The slide's numbers in the carousel: one, or a panorama's run.
     let numbers: ClosedRange<Int>
     let count: Int
+    /// The message of the question asked before deleting the slide.
+    let deletionMessage: String
     let canMoveLeft: Bool
     let canMoveRight: Bool
     let size: CGSize
@@ -444,26 +446,6 @@ struct SlideCard: View {
     private var deleteTitle: String {
         slide.layout == .panorama ? "Delete Panorama" : "Delete Slide"
     }
-
-    /// What deleting the slide takes with it: its photos' copies, whose originals stay in the photo
-    /// library, and its layers.
-    private var deletionMessage: String {
-        let layers = slide.layers.count
-        switch (slide.cells.compactMap(\.image).count, layers) {
-        case (0, 0): return slide.layout == .panorama ? "This panorama has no photo yet." : "This slide has no photos yet."
-        case (0, 1): return "Its layer is deleted."
-        case (0, _): return "Its \(layers) layers are deleted."
-        case (let photos, _):
-            let photoNote = photos == 1
-                ? "Its photo is removed from the project. The original stays in your photo library."
-                : "Its \(photos) photos are removed from the project. The originals stay in your photo library."
-            return switch layers {
-            case 0: photoNote
-            case 1: "\(photoNote) Its layer is deleted too."
-            default: "\(photoNote) Its \(layers) layers are deleted too."
-            }
-        }
-    }
 }
 
 #Preview {
@@ -474,6 +456,7 @@ struct SlideCard: View {
         projectID: project.id,
         numbers: 3...3,
         count: project.carouselSlideCount,
+        deletionMessage: project.deletionMessage(for: slide),
         canMoveLeft: true,
         canMoveRight: true,
         size: CGSize(width: 300, height: 375),

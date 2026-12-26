@@ -11,8 +11,9 @@ nonisolated struct PlacedImage: Codable, Hashable, Identifiable, Sendable {
     /// Names the copy, so every replacement or restore gets a new ID and a new file, and the old
     /// one can go once the project no longer refers to it.
     let id: UUID
-    /// The Photos asset the copy came from, used to restore the copy if it goes missing. Camera
-    /// photos never reach the library, so they have none.
+    /// The Photos asset the copy came from, used to restore the copy if it goes missing. Photos
+    /// taken here, dropped in or in the samples have none, since nothing says which asset they are,
+    /// if any.
     var assetIdentifier: String?
     /// The copy's size, upright, so a cell can frame the photo before it loads.
     var pixelWidth: Int

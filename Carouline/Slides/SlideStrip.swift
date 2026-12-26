@@ -271,10 +271,10 @@ struct SlideStrip: View {
         // Once a layers sheet has gone, as one still closing leaves the slides touchable.
         let isIdle = layersSlideID == nil && !isAnythingSelected && cellActions.held == nil && layerSession.sheetRoom == 0
         return SlideCard(
-            slide: slide,
-            projectID: project.id,
+            slide: slide, projectID: project.id,
             numbers: numbers,
             count: project.carouselSlideCount,
+            deletionMessage: project.deletionMessage(for: slide),
             canMoveLeft: index > 0,
             canMoveRight: index < project.slides.count - 1,
             size: cardSize(span: slide.span),
