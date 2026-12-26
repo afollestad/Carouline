@@ -30,6 +30,7 @@ struct PictureLayerView: View {
             // blur, below.
             if absence == .loading, !isTransparent {
                 PlaceholderCell(background: background, isLoading: true)
+                    .background { picture.borderColor.color }
             }
         }
         .frame(width: pictureSize.width, height: pictureSize.height)
@@ -40,6 +41,7 @@ struct PictureLayerView: View {
             // Over the blur rather than in it, whose drawing group can't draw the menu's glass.
             if isMissing {
                 MissingLayerPicture(background: background)
+                    .background { isTransparent ? .clear : picture.borderColor.color }
             }
         }
         .padding(EdgeInsets(
@@ -51,7 +53,8 @@ struct PictureLayerView: View {
         .background {
             if let edge = BorderEdge.edge(for: picture, seed: seed), !isTransparent || !isMissing {
                 StyledEdgeView(edge: edge, color: picture.borderColor.uiColor.cgColor)
-            } else if picture.image.fileFormat == .jpeg {
+            } else if border > 0, !isTransparent {
+                // None without a border, whose color would edge a turned picture.
                 picture.borderColor.color
             } else if border > 0, !isMissing {
                 if picture.hasStyledOutline {
