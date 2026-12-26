@@ -17,6 +17,7 @@ struct ContentView: View {
     @State private var screenSize: CGSize = .zero
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     #if DEBUG
     @Environment(DebugSettings.self) private var debug: DebugSettings?
     /// Opens the shape sheet on its custom page, for `-DebugSheet customRatio`, until it closes.
@@ -56,6 +57,9 @@ struct ContentView: View {
             #if DEBUG
             await applyDebugSettings()
             #endif
+        }
+        .onChange(of: scenePhase) {
+            library.retryFailedWrites()
         }
         // Last, so the sheets and alerts above take them too. The window's, since a popover's own
         // width class is compact, and the strip caps its text size.

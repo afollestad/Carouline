@@ -180,11 +180,88 @@ struct ProjectLibraryTests {
 
         #expect(library.failure?.kind == .write)
     }
+
+    /// Otherwise the next launch loads what was on disk before the save that failed.
+    @Test func aLaterSaveBringsAProjectWhoseSaveFailedUpToDate() async {
+        let store = FailingStore()
+        let library = ProjectLibrary(store: store, projects: [])
+        let failed = library.createProject(aspectRatio: .portrait)
+        library.rename(failed.id, to: "Renamed")
+        let other = library.createProject(aspectRatio: .square)
+        await library.flush()
+        library.failure = nil
+
+        await store.setFailing(false)
+        library.rename(other.id, to: "Other")
+        await library.flush()
+
+        #expect(await store.projects == Dictionary(uniqueKeysWithValues: library.projects.map { ($0.id, $0) }))
+        #expect(library.projects.map(\.name) == ["Other", "Renamed"])
+        #expect(library.failure == nil)
+    }
+
+    @Test func neverSavesADeletedProjectAgain() async {
+        let store = FailingStore()
+        let library = ProjectLibrary(store: store, projects: [])
+        let failed = library.createProject(aspectRatio: .portrait)
+        library.delete(failed.id)
+        await library.flush()
+
+        await store.setFailing(false)
+        library.retryFailedWrites()
+        await library.flush()
+
+        #expect(await store.saves == 0)
+        #expect(await store.deletes == [failed.id])
+    }
+
+    @Test func triesAFailedDeleteOfAnUnreadableProjectAgain() async {
+        let store = FailingStore()
+        let id = UUID()
+        let unreadable = UnreadableProject(folder: .temporaryDirectory.appending(path: id.uuidString), reason: .damaged)
+        let library = ProjectLibrary(store: store, projects: [], unreadable: [unreadable])
+        library.delete(unreadable)
+        await library.flush()
+
+        await store.setFailing(false)
+        library.retryFailedWrites()
+        await library.flush()
+
+        #expect(await store.deletes == [id])
+    }
+
+    /// Otherwise the project comes back at the next launch. A retry that fails too says nothing.
+    @Test func triesAFailedDeleteAgain() async {
+        let store = FailingStore()
+        let library = ProjectLibrary(store: store, projects: [])
+        await store.setFailing(false)
+        let project = library.createProject(aspectRatio: .portrait)
+        await library.flush()
+        await store.setFailing(true)
+        library.delete(project.id)
+        await library.flush()
+        library.failure = nil
+
+        library.retryFailedWrites()
+        await library.flush()
+        #expect(await store.projects.count == 1)
+        #expect(library.failure == nil)
+
+        await store.setFailing(false)
+        library.retryFailedWrites()
+        await library.flush()
+        #expect(await store.projects.isEmpty)
+    }
 }
 
-/// A store whose every write fails, as a full disk's would.
+/// A store whose every write fails, as a full disk's would, until it's told otherwise.
 private actor FailingStore: ProjectStoring {
     struct Failure: Error {}
+
+    private(set) var projects: [UUID: Project] = [:]
+    private(set) var saves = 0
+    private(set) var deletes: [UUID] = []
+    private var isFailing = true
 
     nonisolated let paths = ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory)
     nonisolated let storedProjectCount = 0
@@ -198,12 +275,24 @@ private actor FailingStore: ProjectStoring {
         throw Failure()
     }
 
+    func setFailing(_ isFailing: Bool) {
+        self.isFailing = isFailing
+    }
+
     func save(_ project: Project) throws {
-        throw Failure()
+        guard !isFailing else {
+            throw Failure()
+        }
+        saves += 1
+        projects[project.id] = project
     }
 
     func delete(projectID: UUID) throws {
-        throw Failure()
+        guard !isFailing else {
+            throw Failure()
+        }
+        deletes.append(projectID)
+        projects[projectID] = nil
     }
 
     func delete(_ unreadable: UnreadableProject) throws {

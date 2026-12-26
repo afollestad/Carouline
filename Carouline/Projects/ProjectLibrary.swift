@@ -7,7 +7,7 @@ import Foundation
 import Observation
 
 /// Every project, as the screens show and change them. Changes apply at once in memory and
-/// reach the disk through `store` in the order they were made.
+/// reach the disk through `store` in the order they were made, or later if a write fails.
 @Observable
 final class ProjectLibrary {
     /// Most recently changed first.
@@ -33,6 +33,9 @@ final class ProjectLibrary {
     /// The newest write. Each one waits for the last, so a slow save can't land after, and
     /// overwrite, a newer one, and a file is only deleted once the JSON that dropped it is saved.
     @ObservationIgnored private var lastWrite: Task<Void, Never>?
+    /// Projects whose latest save or delete failed. What's on disk for them is out of date, and
+    /// the next launch would load it and sweep away any photo added since.
+    @ObservationIgnored private var failedWrites: Set<UUID> = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     /// The latest import into each cell. An earlier one still running finds itself replaced
     /// and discards its photo, so the last photo picked wins however long each takes.
@@ -94,7 +97,7 @@ final class ProjectLibrary {
     func createProject(aspectRatio: AspectRatio) -> Project {
         let project = Project(name: nextName(), aspectRatio: aspectRatio)
         projects.insert(project, at: 0)
-        write { try await $0.save(project) }
+        write(project.id) { try await $0.save(project) }
         return project
     }
 
@@ -109,12 +112,12 @@ final class ProjectLibrary {
 
     func delete(_ id: UUID) {
         projects.removeAll { $0.id == id }
-        write { try await $0.delete(projectID: id) }
+        write(id) { try await $0.delete(projectID: id) }
     }
 
     func delete(_ unreadable: UnreadableProject) {
         self.unreadable.removeAll { $0 == unreadable }
-        write { try await $0.delete(unreadable) }
+        write(UUID(uuidString: unreadable.folder.lastPathComponent)) { try await $0.delete(unreadable) }
     }
 
     /// Changes project `id` and saves it, then deletes `deletingImages`, the copies the change
@@ -129,7 +132,7 @@ final class ProjectLibrary {
         projects.remove(at: index)
         projects.insert(project, at: 0)
         let fileNames = deletingImages.map(\.fileName)
-        write { store in
+        write(id) { store in
             try await store.save(project)
             if !fileNames.isEmpty {
                 await store.deleteImages(fileNames, in: id)
@@ -142,7 +145,9 @@ final class ProjectLibrary {
         await lastWrite?.value
     }
 
-    func write(_ operation: @escaping @Sendable (any ProjectStoring) async throws -> Void) {
+    /// Runs `operation` once every write before it has finished. One that saves or deletes a
+    /// project gives its ID, so a failure is tried again after the next write that succeeds.
+    func write(_ projectID: UUID? = nil, _ operation: @escaping @Sendable (any ProjectStoring) async throws -> Void) {
         let previous = lastWrite
         let store = store
         lastWrite = Task {
@@ -150,7 +155,42 @@ final class ProjectLibrary {
             do {
                 try await operation(store)
             } catch {
+                if let projectID {
+                    failedWrites.insert(projectID)
+                }
                 failure = LibraryFailure(kind: .write, error: error)
+                return
+            }
+            if let projectID {
+                failedWrites.remove(projectID)
+            }
+            await repeatFailedWrites()
+        }
+    }
+
+    /// Tries again the saves and deletes that failed, once every write so far has finished, as when
+    /// the app comes back from making room on a full phone.
+    func retryFailedWrites() {
+        let previous = lastWrite
+        lastWrite = Task {
+            await previous?.value
+            await repeatFailedWrites()
+        }
+    }
+
+    /// Brings the disk up to date with each project a write failed for, as it is now, without
+    /// another alert for one that fails again.
+    private func repeatFailedWrites() async {
+        for id in failedWrites {
+            do {
+                if let project = project(id) {
+                    try await store.save(project)
+                } else {
+                    try await store.delete(projectID: id)
+                }
+                failedWrites.remove(id)
+            } catch {
+                continue
             }
         }
     }
