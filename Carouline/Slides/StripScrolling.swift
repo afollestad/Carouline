@@ -244,6 +244,11 @@ nonisolated struct StripState: Equatable {
     /// `slideSize`. Whether it moves there at once: as the slide reshapes, or as the layout alone
     /// changes, as a caption widens its card or the screen turns, which all happen at once.
     func rest(from old: StripState, at base: CGFloat, slideSize: CGSize) -> (offset: CGFloat, atOnce: Bool) {
+        // Nothing moved, as when a photo lands, so a swipe under way goes on, rather than back to
+        // the slide it's nearest.
+        guard stops != old.stops || stripWidth != old.stripWidth else {
+            return (base, true)
+        }
         let front = old.stops.item(at: base) ?? old.stops.items.first
         let shift = layerShift(of: front, from: old, slideSize: slideSize)
         // The strip has no width until it's measured.

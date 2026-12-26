@@ -241,6 +241,16 @@ struct StripScrollingTests {
         #expect(abs(reshaped(to: 3).rest(from: wide, at: 1220, slideSize: size).offset - 920) < 1e-9)
     }
 
+    /// A swipe under way when a photo lands goes on from between the slides.
+    @Test func leavesTheStripBetweenSlidesAsAPhotoLands() {
+        var slides = [Slide(id: first, layout: .single), Slide(id: panorama, layout: .panorama, span: 3), Slide(id: last, layout: .single)]
+        let old = StripState(position: nil, stops: stops, slides: slides, slideWidth: 300)
+        slides[0].cells[0].image = PlacedImage(assetIdentifier: nil, pixelWidth: 1080, pixelHeight: 1350)
+        let new = StripState(position: nil, stops: stops, slides: slides, slideWidth: 300)
+
+        #expect(new.rest(from: old, at: 100, slideSize: AspectRatio.portrait.exportSize).offset == 100)
+    }
+
     /// A caption measured wider than the first slide widens its card, which moves the strip along
     /// the panorama in the middle at once, keeping what's in view where it was.
     @Test func keepsTheMiddleStillAtOnceAsACaptionWidensACard() {
