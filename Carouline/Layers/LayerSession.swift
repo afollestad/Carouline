@@ -27,6 +27,9 @@ final class LayerSession {
     var livePlacement: LayerPlacement?
     /// The layers sheet's pages past its list, which its navigation stack shows.
     var sheetPath: [LayersPage] = []
+    /// The pages the next slide's sheet opens at, held until the last one's has gone, which would
+    /// drop another slide's layer from the path as deleted.
+    var heldSheetPath: [LayersPage]?
     /// A kind of layer for the layers sheet to start adding as it opens, as a slide's layers button
     /// asks: a text layer's editor, or the picker for a picture, which only the sheet can show
     /// over itself.

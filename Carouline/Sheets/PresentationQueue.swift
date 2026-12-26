@@ -49,6 +49,11 @@ struct PresentationQueue<Item: Hashable> {
         onScreen.insert(item)
     }
 
+    /// Whether something that matches is on screen, on its way out included.
+    func isShowing(where matches: (Item) -> Bool) -> Bool {
+        onScreen.contains(where: matches)
+    }
+
     /// Closes `item`, however it went, since SwiftUI doesn't always say so, then opens what waited
     /// for it.
     mutating func disappeared(_ item: Item) {

@@ -40,6 +40,14 @@ struct LayerDraftTests {
         presenter: Binding<PresentationQueue<ProjectPresentation>>? = nil,
         bringForward: @escaping (UUID) -> Void = { _ in }
     ) -> LayerActions {
+        projectActions(session: session, presenter: presenter, bringForward: bringForward).actions
+    }
+
+    private func projectActions(
+        session: LayerSession,
+        presenter: Binding<PresentationQueue<ProjectPresentation>>? = nil,
+        bringForward: @escaping (UUID) -> Void = { _ in }
+    ) -> ProjectLayerActions {
         ProjectLayerActions(
             library: library,
             projectID: projectID,
@@ -53,7 +61,6 @@ struct LayerDraftTests {
             photoLibrary: MockPhotoLibrary(),
             restoresQuietly: { _ in true }
         )
-        .actions
     }
 
     @Test func savesNewText() {
@@ -222,6 +229,26 @@ struct LayerDraftTests {
         actions.openSheet(slideID, [])
         #expect(session.sheetPath.isEmpty)
         actions.edit(address(layer))
+        #expect(session.sheetPath == [.text(layer.id)])
+        #expect(presenter.current == .layers(slideID))
+    }
+
+    /// One still closing would take the layer for a deleted one of its own, and drop its page.
+    @Test func opensAnotherSlidesSheetAtItsPageOnceTheLastHasGone() throws {
+        let session = LayerSession()
+        var presenter = PresentationQueue<ProjectPresentation>()
+        let layer = text("Day one")
+        library.saveLayer(layer, in: slideID, of: projectID)
+        let otherID = try #require(library.addSlide(.single, to: projectID))
+        let actions = projectActions(session: session, presenter: Binding { presenter } set: { presenter = $0 })
+
+        actions.actions.openSheet(otherID, [])
+        presenter.appeared(.layers(otherID))
+        presenter.dismiss(.layers(otherID))
+        actions.actions.edit(address(layer))
+        #expect(session.sheetPath.isEmpty)
+
+        actions.sheetHasGone(otherID)
         #expect(session.sheetPath == [.text(layer.id)])
         #expect(presenter.current == .layers(slideID))
     }

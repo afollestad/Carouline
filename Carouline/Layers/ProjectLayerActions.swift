@@ -92,7 +92,13 @@ struct ProjectLayerActions {
     private func open(_ slideID: UUID, at path: [LayersPage], isBroughtForward: Bool = true) {
         // Clears an add asked for by a sheet that something else opened in place of.
         session.addsOnOpening = nil
-        session.sheetPath = path
+        let followsAnother = presenter.isShowing {
+            if case .layers(let shownID) = $0 { shownID != slideID } else { false }
+        }
+        session.heldSheetPath = followsAnother ? path : nil
+        if !followsAnother {
+            session.sheetPath = path
+        }
         presenter.present(.layers(slideID))
         if isBroughtForward {
             bringForward(slideID)
@@ -152,7 +158,16 @@ struct ProjectLayerActions {
             actions: actions,
             dynamicTypeSize: dynamicTypeSize,
             onShown: { presenter.appeared(.layers(slideID)) },
-            onGone: { presenter.disappeared(.layers(slideID)) }
+            onGone: { sheetHasGone(slideID) }
         )
+    }
+
+    /// Opens what waited for slide `slideID`'s sheet to go, at the pages held for it.
+    func sheetHasGone(_ slideID: UUID) {
+        if let path = session.heldSheetPath {
+            session.heldSheetPath = nil
+            session.sheetPath = path
+        }
+        presenter.disappeared(.layers(slideID))
     }
 }
