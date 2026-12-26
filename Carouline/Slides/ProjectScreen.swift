@@ -303,8 +303,11 @@ struct ProjectScreen: View {
         .actions
     }
 
-    /// Holds `photo` to put in whichever cell is tapped next, letting go of any selection.
+    /// Holds `photo` to put in whichever cell is tapped next, letting go of any selection, and
+    /// closing a slide's layers sheet, which would cover the bar that says so and keep the other
+    /// slides from taking taps.
     private func hold(_ photo: HeldPhoto) {
+        presenter.dismiss { $0.closesOnBackgroundTap }
         select(nil)
         held = photo
     }
