@@ -61,8 +61,9 @@ jobs:
       - name: Test
         run: ./scripts/test.sh
 
+      # A run past its time limit counts as cancelled, not failed.
       - name: Upload test logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: xcode-test-logs
