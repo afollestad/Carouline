@@ -65,6 +65,14 @@ struct CellView: View {
             if isImporting {
                 importingSpinner
                     .followsStripMiddle(reach: stripReach)
+                if actions.held != nil {
+                    // Takes the tap that would reach the strip's background, which lets go of the
+                    // held photo.
+                    Color.clear
+                        .contentShape(.rect)
+                        .onTapGesture {}
+                        .accessibilityHidden(true)
+                }
             }
         }
         .overlay {
