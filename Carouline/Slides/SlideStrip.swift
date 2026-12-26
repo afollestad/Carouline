@@ -312,7 +312,7 @@ struct SlideStrip: View {
     /// Brings the slide a drop rests over to the front, since the strip doesn't scroll for a drag
     /// along its edge. After a moment, so a drag passing over a neighbor on its way leaves it.
     private func bringForward(hovered slideID: UUID?) async {
-        guard let slideID, project.frontSlide(at: position)?.id != slideID else {
+        guard let slideID, !project.isFront(slideID, at: position) else {
             return
         }
         try? await Task.sleep(for: Self.dropHoverDelay)
