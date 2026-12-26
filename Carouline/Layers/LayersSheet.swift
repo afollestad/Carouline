@@ -167,6 +167,7 @@ struct LayersSheet: View {
             preferredItemEncoding: .current,
             photoLibrary: .shared()
         )
+        .holdsFailures(while: isPickingImage)
         .onChange(of: pickedImage) { _, item in
             guard let item else {
                 return

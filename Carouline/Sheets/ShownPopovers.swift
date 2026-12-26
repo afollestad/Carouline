@@ -60,7 +60,8 @@ extension View {
         modifier(TracksPopovers())
     }
 
-    /// Counts this view, a popover's content, among the screen's `shownPopovers` while it's on screen.
+    /// Counts this view, a popover's content, among the screen's `shownPopovers` while it's on
+    /// screen, where it shows the library's failures.
     func countsAsPopover() -> some View {
         modifier(CountsAsPopover())
     }
@@ -83,5 +84,6 @@ private struct CountsAsPopover: ViewModifier {
         content
             .onAppear { popovers?.shown(id) }
             .onDisappear { popovers?.gone(id) }
+            .showsFailures()
     }
 }

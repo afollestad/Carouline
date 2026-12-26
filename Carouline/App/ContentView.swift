@@ -47,12 +47,9 @@ struct ContentView: View {
             AspectRatioSheet(presets: presets, startsOnCustom: startingDraft) { ratio in
                 createdProjectID = library.createProject(aspectRatio: ratio).id
             }
+            .showsFailures()
         }
-        .alert(library.failure?.title ?? "", isPresented: showsFailure, presenting: library.failure) { _ in
-            Button("OK", role: .cancel) {}
-        } message: { failure in
-            Text(failure.message)
-        }
+        .showsFailures(of: library)
         .task {
             await library.load()
             #if DEBUG
@@ -63,21 +60,11 @@ struct ContentView: View {
             library.retryFailedWrites()
             library.backgroundTime.resume()
         }
-        // Last, so the sheets and alerts above take them too. The window's, since a popover's own
+        // Last, so the sheets above take them too. The window's, since a popover's own
         // width class is compact, and the strip caps its text size.
         .environment(\.screenMetrics, ScreenMetrics(size: screenSize, isRegularWidth: horizontalSizeClass == .regular))
         .environment(\.screenDynamicTypeSize, dynamicTypeSize)
         .environment(\.windowID, windowID)
-    }
-
-    private var showsFailure: Binding<Bool> {
-        Binding {
-            library.failure != nil
-        } set: { isShown in
-            if !isShown {
-                library.failure = nil
-            }
-        }
     }
 
     /// The custom page's fields to open the shape sheet on, or nil to open it on the presets.

@@ -166,6 +166,7 @@ struct ProjectScreen: View {
         screen
             .sheet(item: presenting.sheetItem) { item in
                 sheetContent(for: item, in: project)
+                    .showsFailures()
             }
             .onChange(of: presenter.current) { _, current in
                 openedStyle.prefersSheets = current.map(presenting.prefersSheets(for:))
@@ -184,6 +185,7 @@ struct ProjectScreen: View {
                 }
                 .ignoresSafeArea()
                 .reports(.camera(target), to: $presenter)
+                .holdsFailures(while: true)
             }
             #if DEBUG
             .modifier(ProjectDebugLaunch(

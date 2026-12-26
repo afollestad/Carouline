@@ -1,3 +1,4 @@
 ## Sheets
 
 - Count every popover's content with `countsAsPopover()`, as `ConfirmationPopover` and `CaptionPopover` do, and open a popover from a button through `shownPopovers.whenGone`. SwiftUI cancels a popover asked for while another is still closing, as one is for a moment after it looks gone, so its button seems to need a second tap.
+- Put `showsFailures()` on every sheet's content, and `holdsFailures(while:)` by every photo picker and cover, as `countsAsPopover()` does for popovers. An alert from what's underneath closes the sheet or picker, or never shows.

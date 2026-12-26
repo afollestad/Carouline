@@ -56,6 +56,7 @@ struct PhotoPickerHost: ViewModifier {
                 preferredItemEncoding: .current,
                 photoLibrary: .shared()
             )
+            .holdsFailures(while: isPickerShown)
             .onChange(of: presented.wrappedValue) { _, presented in
                 if let presented {
                     open(for: presented)
