@@ -127,6 +127,22 @@ run_snapshot_tests() {
   return "$status"
 }
 
+# A test that fails before it records, as when the simulator draws nothing, keeps its old baseline,
+# which the verify pass can accept, since a small change stays within its precision.
+require_every_snapshot_recorded() {
+  local started recorded
+  started=$(grep -cE "^[^ ]+ Test [^ ]+\(\) started\." "$raw_log" || true)
+  recorded=$(grep -c "Automatically recorded snapshot" "$raw_log" || true)
+  if [ "$started" -eq 0 ]; then
+    echo "error: recording stopped, since no tests ran on $1. See any failures above, and check the test identifiers." >&2
+    exit 1
+  fi
+  if [ "$recorded" -lt "$started" ]; then
+    echo "error: recording stopped, since only $recorded of $started snapshots on $1 were recorded. See the failures above, then run the same command again." >&2
+    exit 1
+  fi
+}
+
 run_verify() {
   export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=missing
   if [ "${#phone_tests[@]}" -gt 0 ]; then
@@ -146,16 +162,19 @@ if [ "$mode" = "verify" ]; then
 fi
 
 # SnapshotTesting fails every test it records, by design, so a non-zero status here says
-# nothing about whether the baselines are good. Swallow it and let the verify pass below
-# be the judge, which is what makes `record` safe to trust as a single command.
+# nothing about whether the baselines are good. Swallow it, and judge by whether every test
+# recorded and then by the verify pass below, which is what makes `record` safe to trust as a
+# single command.
 export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all
 set +e
 record_status=0
 if [ "${#phone_tests[@]}" -gt 0 ]; then
   run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}" || record_status=$?
+  require_every_snapshot_recorded "$snapshot_phone_device"
 fi
 if [ "${#wide_tests[@]}" -gt 0 ]; then
   run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}" || record_status=$?
+  require_every_snapshot_recorded "$snapshot_wide_device"
 fi
 set -e
 

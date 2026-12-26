@@ -84,7 +84,13 @@ func assertScreenSnapshot<V: View>(
         return
     }
 
-    let image = await render(view, on: scene, appearance: appearance)
+    guard let image = await render(view, on: scene, appearance: appearance) else {
+        Issue.record(
+            "The simulator drew nothing, as when another app opens over the test host. Run the snapshots again.",
+            sourceLocation: sourceLocation
+        )
+        return
+    }
     assertSnapshot(
         of: image,
         as: .image(precision: precision, perceptualPrecision: perceptualPrecision),
@@ -97,9 +103,10 @@ func assertScreenSnapshot<V: View>(
     )
 }
 
-/// Shows `view` full screen in its own window on `scene` until it settles, and captures it.
+/// Shows `view` full screen in its own window on `scene` until it settles, and captures it, or
+/// returns nil when the simulator draws nothing.
 @MainActor
-private func render<V: View>(_ view: V, on scene: UIWindowScene, appearance: UIUserInterfaceStyle) async -> UIImage {
+private func render<V: View>(_ view: V, on scene: UIWindowScene, appearance: UIUserInterfaceStyle) async -> UIImage? {
     let window = UIWindow(windowScene: scene)
     window.frame = scene.effectiveGeometry.coordinateSpace.bounds
     // Above the host app's own window, which keeps running underneath.
@@ -156,26 +163,31 @@ private func mismatch(with device: SnapshotDevice, in scene: UIWindowScene) -> S
 /// The settling captures force a render so each one waits for pending updates, but the
 /// image returned is the frame already on screen. A forced render can draw a scroll edge
 /// effect in either of two faintly different tints at random, while the screen holds one.
+///
+/// Nil when the window still isn't drawn at the timeout. A test host in the background draws
+/// plain white, which would otherwise settle at once and could be recorded as a baseline.
 @MainActor
-private func settledImage(of window: UIWindow) async -> UIImage {
+private func settledImage(of window: UIWindow) async -> UIImage? {
     let format = UIGraphicsImageRendererFormat()
     format.scale = snapshotScale
     // The renderer otherwise picks 16-bit Display P3 on this device. SnapshotTesting compares
     // 8-bit pixels, and reports most of a 16-bit image as mismatched even when it's identical.
     format.preferredRange = .standard
     let renderer = UIGraphicsImageRenderer(bounds: window.bounds, format: format)
-    func capture(afterScreenUpdates: Bool = true) -> UIImage {
-        renderer.image { _ in
-            _ = window.drawHierarchy(in: window.bounds, afterScreenUpdates: afterScreenUpdates)
+    func capture(afterScreenUpdates: Bool = true) -> UIImage? {
+        var isDrawn = false
+        let image = renderer.image { _ in
+            isDrawn = window.drawHierarchy(in: window.bounds, afterScreenUpdates: afterScreenUpdates)
         }
+        return isDrawn ? image : nil
     }
 
-    var previous = capture().pngData()
+    var previous = capture()?.pngData()
     let deadline = ContinuousClock.now + settleTimeout
     while ContinuousClock.now < deadline {
         try? await Task.sleep(for: settleInterval)
-        let data = capture().pngData()
-        if data == previous {
+        let data = capture()?.pngData()
+        if data != nil, data == previous {
             break
         }
         previous = data
