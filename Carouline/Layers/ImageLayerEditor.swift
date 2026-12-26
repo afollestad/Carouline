@@ -30,7 +30,7 @@ struct ImageLayerEditor: View {
                     selected: picture?.drawnBorderStyle ?? .plain,
                     pick: pickBorderStyle
                 )
-                PercentSlider(title: "Width", value: binding(\.borderWidth), maximum: ImageLayer.maximumBorderWidth) {
+                PercentSlider(title: "Width", value: borderWidth, maximum: ImageLayer.maximumBorderWidth) {
                     session.saveDraft(to: library, projectID: projectID, endingEdit: false)
                 }
                 ColorSwatches(title: "Color", color: borderColor)
@@ -72,6 +72,17 @@ struct ImageLayerEditor: View {
             }
             picture[keyPath: keyPath] = value
             session.draft?.content = .image(picture)
+        }
+    }
+
+    /// The border's width, in the steps it reads, which keep a rough style's edge from taking
+    /// millions of pieces as the slider nears none.
+    private var borderWidth: Binding<Double> {
+        let width = binding(\.borderWidth)
+        return Binding {
+            width.wrappedValue
+        } set: { value in
+            width.wrappedValue = (value / ImageLayer.borderWidthStep).rounded() * ImageLayer.borderWidthStep
         }
     }
 

@@ -188,6 +188,14 @@ struct LayerTests {
         #expect(clamped.blur == 0)
     }
 
+    /// A rough style's edge would never finish at next to no width.
+    @Test func dropsABorderThatReadsAsNone() {
+        let image = PlacedImage(assetIdentifier: nil, pixelWidth: 10, pixelHeight: 10)
+        #expect(ImageLayer(image: image, borderWidth: 1e-17).clamped().borderWidth == 0)
+        #expect(ImageLayer(image: image, borderWidth: 0.0004).clamped().borderWidth == 0)
+        #expect(ImageLayer(image: image, borderWidth: 0.0006).clamped().borderWidth == 0.0006)
+    }
+
     @Test func blankTextIsNothingToDraw() {
         #expect(TextLayer(text: " \n ").isBlank)
         #expect(!TextLayer(text: " a ").isBlank)

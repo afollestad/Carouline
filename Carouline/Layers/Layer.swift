@@ -265,6 +265,8 @@ nonisolated struct ImageLayer: Codable, Hashable, Sendable {
 
     /// A frame a twelfth of a picture's side reads as a thick mat without crowding the picture.
     static let maximumBorderWidth = 0.08
+    /// The step the editor's slider reads and moves in, under half of which reads as none.
+    static let borderWidthStep = 0.001
     /// A tenth of a picture's side blurs it past recognition.
     static let maximumBlur = 0.1
 
@@ -334,7 +336,9 @@ nonisolated struct ImageLayer: Codable, Hashable, Sendable {
 
     func clamped() -> ImageLayer {
         var layer = self
-        layer.borderWidth = min(max(borderWidth, 0), Self.maximumBorderWidth)
+        // One that reads as none is none, since a rough style cuts teeth and specks as small as the
+        // border is narrow, and next to no width would take it forever.
+        layer.borderWidth = borderWidth < Self.borderWidthStep / 2 ? 0 : min(borderWidth, Self.maximumBorderWidth)
         layer.blur = min(max(blur, 0), Self.maximumBlur)
         return layer
     }
