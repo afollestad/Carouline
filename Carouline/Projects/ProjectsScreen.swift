@@ -10,6 +10,9 @@ struct ProjectsScreen: View {
     let library: ProjectLibrary
     let onNewProject: () -> Void
     @State private var width: CGFloat = 0
+    /// The project being renamed. Held here with its alert, since a row is rebuilt as a turn switches
+    /// the list and the grid, which would lose the name typed.
+    @State private var renaming: Project?
     /// About a phone's row, which holds a name and summary without stretching their few words
     /// across a wide card. Rounding to it puts two cards a row on any iPad in portrait and three in
     /// landscape, and it grows with the text, so larger sizes take fewer columns.
@@ -37,6 +40,7 @@ struct ProjectsScreen: View {
             .background {
                 GlowBackdrop()
             }
+            .modifier(ProjectRenaming(library: library, project: $renaming))
             .navigationTitle("Projects")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
@@ -184,8 +188,8 @@ struct ProjectsScreen: View {
     }
 
     private func projectRow(_ project: Project, isInGrid: Bool) -> some View {
-        ProjectRow(project: project, isInGrid: isInGrid) { name in
-            library.rename(project.id, to: name)
+        ProjectRow(project: project, isInGrid: isInGrid) {
+            renaming = project
         } onDelete: {
             library.delete(project.id)
         }
@@ -234,10 +238,8 @@ private struct ProjectRow: View {
     let project: Project
     /// Whether it's in the grid, which can't swipe.
     let isInGrid: Bool
-    let onRename: (String) -> Void
+    let onRename: () -> Void
     let onDelete: () -> Void
-    @State private var isRenaming = false
-    @State private var draftName = ""
     @State private var isConfirmingDelete = false
 
     var body: some View {
@@ -271,25 +273,18 @@ private struct ProjectRow: View {
             .tint(.red)
         }
         .contextMenu {
-            Button("Rename", systemImage: "pencil", action: startRenaming)
+            Button("Rename", systemImage: "pencil", action: onRename)
             Button("Delete", systemImage: "trash", role: .destructive) {
                 isConfirmingDelete = true
             }
         }
-        .accessibilityAction(named: "Rename", startRenaming)
+        .accessibilityAction(named: "Rename", onRename)
         .accessibilityActions {
             // The list's swipe action is VoiceOver's way to delete there.
             if isInGrid {
                 Button("Delete") {
                     isConfirmingDelete = true
                 }
-            }
-        }
-        .alert("Rename Project", isPresented: $isRenaming) {
-            TextField("Name", text: $draftName)
-            Button("Cancel", role: .cancel) {}
-            Button("Rename") {
-                onRename(draftName)
             }
         }
         .confirmationPopover(
@@ -299,11 +294,6 @@ private struct ProjectRow: View {
         ) {
             Button("Delete Project", role: .destructive, action: onDelete)
         }
-    }
-
-    private func startRenaming() {
-        draftName = project.name
-        isRenaming = true
     }
 }
 

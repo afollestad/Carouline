@@ -62,8 +62,8 @@ extension View {
         modifier(ShowsFailures())
     }
 
-    /// Holds failures back while `isCovered`, by a system picker with no content of ours to show
-    /// them, which would close, and lose what's picked so far.
+    /// Holds failures back while `isCovered`, by a system picker or an alert with no content of ours
+    /// to show them, which would close, and lose what's picked or typed so far.
     func holdsFailures(while isCovered: Bool) -> some View {
         modifier(HoldsFailures(isCovered: isCovered))
     }
