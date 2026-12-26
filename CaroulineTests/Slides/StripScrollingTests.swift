@@ -183,10 +183,9 @@ struct StripScrollingTests {
     /// A slide reshaping in the middle shifts the strip along it as far as its layers, no further
     /// than it rests along it, as from a single slide's rest to where its middle lands on a panorama.
     @Test func shiftsAlongAReshapedSlideNoFurtherThanItRests() {
-        #expect(stops.offset(shifting: 320, by: 300, along: .slide(panorama)) == 620)
-        #expect(stops.offset(shifting: 320, by: -100, along: .slide(panorama)) == 320)
-        #expect(stops.offset(shifting: 900, by: 300, along: .slide(panorama)) == 920)
-        #expect(stops.offset(shifting: 320, by: 300, along: .slide(UUID())) == nil)
+        #expect(stops.offset(keeping: .slide(panorama), at: 320, from: stops, shiftedBy: 300) == 620)
+        #expect(stops.offset(keeping: .slide(panorama), at: 320, from: stops, shiftedBy: -100) == 320)
+        #expect(stops.offset(keeping: .slide(panorama), at: 900, from: stops, shiftedBy: 300) == 920)
     }
 
     /// The slide in the middle turned into a panorama moves the strip along it as far as its
@@ -205,8 +204,11 @@ struct StripScrollingTests {
                 slideWidth: 300
             )
         }
+        func reshaped(to span: Int) -> StripState {
+            state(Slide(id: panorama, layout: .panorama, span: span, cells: [photo]))
+        }
         let single = state(Slide(id: panorama, layout: .single, cells: [photo]))
-        let wide = state(Slide(id: panorama, layout: .panorama, span: 5, cells: [photo]))
+        let wide = reshaped(to: 5)
         let size = AspectRatio.portrait.exportSize
 
         let middle = wide.rest(from: single, at: 320, slideSize: size)
@@ -216,6 +218,9 @@ struct StripScrollingTests {
         #expect(middle.atOnce)
         #expect(beside.offset == 0)
         #expect(!beside.atOnce)
+        // Narrowed, from its last slide to its last, and from the fourth of five to the third.
+        #expect(abs(reshaped(to: 2).rest(from: reshaped(to: 3), at: 920, slideSize: size).offset - 620) < 1e-9)
+        #expect(abs(reshaped(to: 3).rest(from: wide, at: 1220, slideSize: size).offset - 920) < 1e-9)
     }
 
     /// A caption measured wider than the first slide widens its card, which moves the strip along

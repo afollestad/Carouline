@@ -41,11 +41,12 @@ nonisolated struct StripStops: Equatable {
     }
 
     /// The offset that keeps `item`, at `offset` in `old`'s layout, where it was along its stop,
-    /// as slides come, go, move or change width around it. A new item, which the strip was moved to
+    /// moved by `shift` and no further than it rests, as slides come, go, move or change width
+    /// around it. A new item, which the strip was moved to
     /// as it was added, rests in the middle, and once the item's gone, the one that took its place
     /// rests at its start, rather than the stop nearest `offset`, which past a deleted panorama's
     /// middle is beyond the slide after it.
-    func offset(keeping item: StripItem?, at offset: CGFloat, from old: StripStops) -> CGFloat {
+    func offset(keeping item: StripItem?, at offset: CGFloat, from old: StripStops, shiftedBy shift: CGFloat = 0) -> CGFloat {
         guard let item, let index = items.firstIndex(of: item) else {
             if let next = front(replacing: item, from: old), let nextIndex = items.firstIndex(of: next) {
                 return stops[nextIndex].lowerBound
@@ -56,7 +57,7 @@ nonisolated struct StripStops: Equatable {
         guard let oldIndex = old.items.firstIndex(of: item) else {
             return (stop.lowerBound + stop.upperBound) / 2
         }
-        let moved = offset - old.stops[oldIndex].lowerBound + stop.lowerBound
+        let moved = offset - old.stops[oldIndex].lowerBound + shift + stop.lowerBound
         return min(max(moved, stop.lowerBound), stop.upperBound)
     }
 
@@ -67,12 +68,6 @@ nonisolated struct StripStops: Equatable {
             return nil
         }
         return items[min(oldIndex, items.count - 1)]
-    }
-
-    /// `offset` moved by `distance`, no further than `item` rests along its stop, or nil for an
-    /// item the strip doesn't have.
-    func offset(shifting offset: CGFloat, by distance: CGFloat, along item: StripItem) -> CGFloat? {
-        items.firstIndex(of: item).map { min(max(offset + distance, stops[$0].lowerBound), stops[$0].upperBound) }
     }
 }
 
@@ -208,14 +203,19 @@ nonisolated struct StripState: Equatable {
     /// the slides' width, as on turning the screen, are animated as the slides moving are.
     func rest(from old: StripState, at base: CGFloat, slideSize: CGSize) -> (offset: CGFloat, atOnce: Bool) {
         let front = old.stops.item(at: base) ?? old.stops.items.first
-        let kept = stops.offset(keeping: front, at: base, from: old.stops)
-        guard case .slide(let slideID) = front,
+        let shift = layerShift(of: front, from: old, slideSize: slideSize)
+        let offset = stops.offset(keeping: front, at: base, from: old.stops, shiftedBy: (shift ?? 0) * slideWidth)
+        return (offset, shift != nil || (slides == old.slides && slideWidth == old.slideWidth))
+    }
+
+    /// How far across `item`'s layers shift as it reshapes from `old`'s, in slides, or nil when it
+    /// isn't a slide that reshaped.
+    private func layerShift(of item: StripItem?, from old: StripState, slideSize: CGSize) -> CGFloat? {
+        guard case .slide(let slideID) = item,
               let before = old.slides.first(where: { $0.id == slideID }),
-              let after = slides.first(where: { $0.id == slideID }),
-              let shift = after.shift(from: before, slideSize: slideSize),
-              let shifted = stops.offset(shifting: kept, by: shift.dx * slideWidth, along: .slide(slideID)) else {
-            return (kept, slides == old.slides && slideWidth == old.slideWidth)
+              let after = slides.first(where: { $0.id == slideID }) else {
+            return nil
         }
-        return (shifted, true)
+        return after.shift(from: before, slideSize: slideSize)?.dx
     }
 }
