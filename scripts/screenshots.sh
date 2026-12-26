@@ -25,6 +25,8 @@ cd "$repo_root"
 
 # shellcheck source=lib/screenshots.sh
 source "$repo_root/scripts/lib/screenshots.sh"
+# shellcheck source=lib/simulators.sh
+source "$repo_root/scripts/lib/simulators.sh"
 
 build_first=0
 appearance=light
@@ -170,8 +172,7 @@ capture_settled() {
 }
 
 for device in "${devices[@]}"; do
-  read -r udid device_type <<<"$(xcrun simctl list devices available --json |
-    jq -r --arg device "$device" 'first(.devices[][] | select(.name == $device or .udid == $device) | "\(.udid) \(.deviceTypeIdentifier)") // empty')"
+  IFS=$'\t' read -r udid _ device_type < <(find_simulator "$device") || true
   if [ -z "$udid" ]; then
     echo "error: no available simulator named '$device'. Run ./scripts/setup.sh to create it." >&2
     exit 1
