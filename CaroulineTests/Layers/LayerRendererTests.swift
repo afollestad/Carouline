@@ -22,7 +22,7 @@ struct LayerRendererTests {
     /// its right half and clear on its left, but those in `drawn` as given, and that finds no
     /// copy for `missing`.
     private func exporter(missing: Set<UUID> = [], drawn: [UUID: CGImage] = [:]) -> SlideExporter {
-        SlideExporter(paths: paths) { image, _, _ in
+        SlideExporter(paths: paths, windowID: UUID()) { image, _, _ in
             guard !missing.contains(image.id) else {
                 return nil
             }

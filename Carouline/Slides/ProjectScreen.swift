@@ -29,6 +29,7 @@ struct ProjectScreen: View {
     /// Photos already tried quietly, so one whose original is gone isn't tried on every redraw.
     @State private var quietRestores: Set<UUID> = []
     @Environment(\.photoLibrary) private var photoLibrary
+    @Environment(\.windowID) private var windowID
     /// The text size outside the strip, which caps its own, for the layers sheet it presents.
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -158,7 +159,7 @@ struct ProjectScreen: View {
     }
 
     private var exporter: SlideExporter {
-        SlideExporter(paths: library.store.paths)
+        SlideExporter(paths: library.store.paths, windowID: windowID)
     }
 
     /// Closes the export however it went, then opens what's waiting, so one that never shows can't

@@ -16,7 +16,7 @@ nonisolated struct ExportedSlide: Identifiable, Sendable {
 
 /// A project's slides written out, and what they're missing.
 nonisolated struct ExportResult: Sendable {
-    let slides: [ExportedSlide]
+    var slides: [ExportedSlide]
     /// Cells with no photo, which export as the background.
     let emptyCells: Int
     /// Photos whose copies couldn't be read, which export as the background too.
@@ -35,19 +35,22 @@ nonisolated protocol SlideExporting: Sendable {
 }
 
 /// Renders each slide at its shape's export size into a JPEG, a panorama into one for every slide
-/// it spans, in a folder of its own under `ProjectPaths.exports`, named in order after the project.
+/// it spans, named in order after the project, in a folder of its own among its window's under
+/// `ProjectPaths.exports`.
 nonisolated struct SlideExporter: SlideExporting {
     enum ExportError: Error {
         case unencodable
     }
 
     let paths: ProjectPaths
+    /// Whose older exports this one clears, since another window can still be sharing its own.
+    let windowID: UUID
     /// Decodes a photo of a project at no more than a size, or nil when its copy is missing.
     let decode: @Sendable (PlacedImage, UUID, CGSize) -> CGImage?
 
     /// An exporter that reads photos from `paths`' copies.
-    init(paths: ProjectPaths) {
-        self.init(paths: paths) { image, projectID, size in
+    init(paths: ProjectPaths, windowID: UUID) {
+        self.init(paths: paths, windowID: windowID) { image, projectID, size in
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceShouldCacheImmediately: true,
@@ -61,18 +64,49 @@ nonisolated struct SlideExporter: SlideExporting {
         }
     }
 
-    init(paths: ProjectPaths, decode: @escaping @Sendable (PlacedImage, UUID, CGSize) -> CGImage?) {
+    init(paths: ProjectPaths, windowID: UUID, decode: @escaping @Sendable (PlacedImage, UUID, CGSize) -> CGImage?) {
         self.paths = paths
+        self.windowID = windowID
         self.decode = decode
     }
 
     @concurrent
     func export(_ project: Project) async throws -> ExportResult {
-        // Earlier exports go now rather than when their sheet closed, since a share can still be
-        // reading them after the sheet is gone.
-        try? FileManager.default.removeItem(at: paths.exports)
-        let folder = paths.exports.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let windowFolder = paths.exports.appending(path: windowID.uuidString, directoryHint: .isDirectory)
+        Self.removeAllButLatest(in: windowFolder)
+        // Joins its window's once it's whole, so one still stopping after its sheet closed never
+        // counts as the last.
+        let name = UUID().uuidString
+        let unfinished = paths.exports.appending(path: name, directoryHint: .isDirectory)
+        defer {
+            try? FileManager.default.removeItem(at: unfinished)
+        }
+        try FileManager.default.createDirectory(at: unfinished, withIntermediateDirectories: true)
+        var result = try write(project, to: unfinished)
+        try Task.checkCancellation()
+        let folder = windowFolder.appending(path: name, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: windowFolder, withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: unfinished, to: folder)
+        result.slides = result.slides.map { slide in
+            let file = folder.appending(path: slide.file.lastPathComponent, directoryHint: .notDirectory)
+            return ExportedSlide(file: file, thumbnail: slide.thumbnail)
+        }
+        return result
+    }
+
+    /// Clears a window's exports but the last, which a share or a save can still be reading after
+    /// its sheet has closed. A closed window's stay until the next launch's sweep.
+    private static func removeAllButLatest(in windowFolder: URL) {
+        let exports = (try? FileManager.default.contentsOfDirectory(at: windowFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        let dated = exports.map { export in
+            (export, (try? export.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast)
+        }
+        for (export, _) in dated.sorted(by: { $0.1 < $1.1 }).dropLast() {
+            try? FileManager.default.removeItem(at: export)
+        }
+    }
+
+    private func write(_ project: Project, to folder: URL) throws -> ExportResult {
         let name = Self.fileName(for: project.name)
         let digits = max(2, String(project.carouselSlideCount).count)
         var slides: [ExportedSlide] = []

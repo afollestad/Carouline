@@ -40,4 +40,7 @@ extension EnvironmentValues {
     /// The screen's text size, set at the window's root and again for the strip, which caps its own,
     /// so popovers take it uncapped, as sheets do.
     @Entry var screenDynamicTypeSize: DynamicTypeSize = .large
+    /// Tells the app's windows apart, set at each one's root. Fixed by default, since a view that
+    /// reads it again must find the same one.
+    @Entry var windowID = UUID(uuid: UUID_NULL)
 }

@@ -421,7 +421,7 @@ extension ScreenSnapshotting {
     /// settle, and would snapshot the sheet still preparing.
     func exportSheet(_ project: Project, missing: Set<UUID>? = nil) async throws -> some View {
         let missing = missing ?? [fixtureID(missingPhotoNumber)]
-        let exporter = SlideExporter(paths: ProjectPaths(root: temporary.url, temporary: temporary.url)) { image, _, size in
+        let exporter = SlideExporter(paths: ProjectPaths(root: temporary.url, temporary: temporary.url), windowID: UUID()) { image, _, size in
             guard !missing.contains(image.id) else {
                 return nil
             }

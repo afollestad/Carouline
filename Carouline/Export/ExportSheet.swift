@@ -248,7 +248,8 @@ struct ExportSheet: View {
             ExportSheet(
                 project: SampleProjects.all[0],
                 exporter: SlideExporter(
-                    paths: ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory)
+                    paths: ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory),
+                    windowID: UUID()
                 ) { image, _, size in
                     SampleImages.image(for: image, maxPixelSize: Int(max(size.width, size.height)))
                 }

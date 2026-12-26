@@ -43,7 +43,10 @@ struct ProjectToolbar: ToolbarContent {
             .toolbar {
                 ProjectToolbar(
                     project: SampleProjects.all[0],
-                    exporter: SlideExporter(paths: ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory)),
+                    exporter: SlideExporter(
+                        paths: ProjectPaths(root: .temporaryDirectory, temporary: .temporaryDirectory),
+                        windowID: UUID()
+                    ),
                     isExporting: $isExporting,
                     onShare: { isExporting = true },
                     onPopoverGone: {}

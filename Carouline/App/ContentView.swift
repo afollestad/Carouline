@@ -15,6 +15,7 @@ struct ContentView: View {
     @State private var createdProjectID: UUID?
     /// The window's size past its safe area, which confirmation popovers size themselves by.
     @State private var screenSize: CGSize = .zero
+    @State private var windowID = UUID()
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
@@ -65,6 +66,7 @@ struct ContentView: View {
         // width class is compact, and the strip caps its text size.
         .environment(\.screenMetrics, ScreenMetrics(size: screenSize, isRegularWidth: horizontalSizeClass == .regular))
         .environment(\.screenDynamicTypeSize, dynamicTypeSize)
+        .environment(\.windowID, windowID)
     }
 
     private var showsFailure: Binding<Bool> {

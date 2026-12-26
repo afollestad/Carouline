@@ -11,6 +11,7 @@ import Testing
 
 struct SlideExporterTests {
     private let temporary = TemporaryDirectory("SlideExporterTests")
+    private let windowID = UUID()
 
     private var paths: ProjectPaths {
         ProjectPaths(root: temporary.url, temporary: temporary.url.appending(path: "tmp", directoryHint: .isDirectory))
@@ -18,7 +19,7 @@ struct SlideExporterTests {
 
     /// Draws every photo as a wide image, red on its left half and blue on its right.
     private var exporter: SlideExporter {
-        SlideExporter(paths: paths) { _, _, _ in
+        SlideExporter(paths: paths, windowID: windowID) { _, _, _ in
             Self.halves
         }
     }
@@ -130,7 +131,7 @@ struct SlideExporterTests {
 
     @Test func countsEmptyCellsAndMissingPhotos() async throws {
         let project = Project(name: "Gaps", aspectRatio: .portrait, slides: [Slide(layout: .grid, cells: [photo(), Cell(), photo(), Cell()])])
-        let missing = SlideExporter(paths: paths) { _, _, _ in nil }
+        let missing = SlideExporter(paths: paths, windowID: windowID) { _, _, _ in nil }
 
         let result = try await missing.export(project)
 
@@ -220,7 +221,7 @@ struct SlideExporterTests {
 
     @Test func decodesAPanoramasPhotoOnce() async throws {
         let decodes = OSAllocatedUnfairLock(initialState: 0)
-        let counting = SlideExporter(paths: paths) { _, _, _ in
+        let counting = SlideExporter(paths: paths, windowID: windowID) { _, _, _ in
             decodes.withLock { $0 += 1 }
             return Self.halves
         }
@@ -235,7 +236,7 @@ struct SlideExporterTests {
     @Test func countsAPanoramasMissingPhotoAndEmptyCellOnce() async throws {
         let slides = [Slide(layout: .panorama, span: 3, cells: [photo()]), Slide(layout: .panorama, span: 2)]
         let project = Project(name: "Gone", aspectRatio: .portrait, slides: slides)
-        let missing = SlideExporter(paths: paths) { _, _, _ in nil }
+        let missing = SlideExporter(paths: paths, windowID: windowID) { _, _, _ in nil }
 
         let result = try await missing.export(project)
 
@@ -244,13 +245,57 @@ struct SlideExporterTests {
         #expect(result.emptyCells == 1)
     }
 
-    @Test func keepsOnlyTheLatestExport() async throws {
-        let project = Project(name: "Again", aspectRatio: .square, slides: [Slide(layout: .single)])
+    @Test func keepsTheExportBeforeTheLatestAndNoOlder() async throws {
+        _ = try await exporter.export(blank)
+        let previous = try await exporter.export(blank)
+        let latest = try await exporter.export(blank)
 
-        _ = try await exporter.export(project)
-        let latest = try await exporter.export(project)
+        #expect(try exports() == Set([previous, latest].map(folder)))
+    }
 
-        let sessions = try FileManager.default.contentsOfDirectory(atPath: paths.exports.path(percentEncoded: false))
-        #expect(sessions == [latest.files[0].deletingLastPathComponent().lastPathComponent])
+    @Test func leavesAnotherWindowsExportsAlone() async throws {
+        let other = try await SlideExporter(paths: paths, windowID: UUID()) { _, _, _ in nil }.export(blank)
+        for _ in 0..<3 {
+            _ = try await exporter.export(blank)
+        }
+
+        #expect(FileManager.default.fileExists(atPath: other.files[0].path(percentEncoded: false)))
+    }
+
+    /// Closing the sheet cancels an export, which still finishes the photo it's decoding.
+    @Test func aCancelledExportNeverCountsAsTheLast() async throws {
+        let (starts, start) = AsyncStream.makeStream(of: Void.self)
+        let release = DispatchSemaphore(value: 0)
+        let slow = SlideExporter(paths: paths, windowID: windowID) { _, _, _ in
+            start.yield()
+            release.wait()
+            return nil
+        }
+        let project = Project(name: "Cancelled", aspectRatio: .square, slides: [Slide(layout: .single, cells: [photo()])])
+        let finished = try await exporter.export(blank)
+        let cancelled = Task { try await slow.export(project) }
+        _ = await starts.first { _ in true }
+        cancelled.cancel()
+
+        let latest = await Task { try await exporter.export(blank) }.result
+        release.signal()
+
+        await #expect(throws: CancellationError.self) { try await cancelled.value }
+        #expect(try exports() == Set([finished, try latest.get()].map(folder)))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: paths.exports.path(percentEncoded: false)) == [windowID.uuidString])
+    }
+
+    private var blank: Project {
+        Project(name: "Again", aspectRatio: .square, slides: [Slide(layout: .single)])
+    }
+
+    private func folder(_ result: ExportResult) -> String {
+        result.files[0].deletingLastPathComponent().lastPathComponent
+    }
+
+    /// The folders of the suite's window's exports.
+    private func exports() throws -> Set<String> {
+        let window = paths.exports.appending(path: windowID.uuidString, directoryHint: .isDirectory)
+        return Set(try FileManager.default.contentsOfDirectory(atPath: window.path(percentEncoded: false)))
     }
 }
