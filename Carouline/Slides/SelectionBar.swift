@@ -71,6 +71,7 @@ struct SelectionBar: View {
                 onCommitZoom()
             }
         }
+        .accessibilityValue(Text(crop.scale, format: .percent.precision(.fractionLength(0))))
         .padding(.horizontal, 16)
         .frame(height: 48)
         .glassEffect(.regular, in: Capsule())
