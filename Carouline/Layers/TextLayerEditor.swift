@@ -134,29 +134,19 @@ struct TextLayerEditor: View {
     }
 }
 
-/// Each typeface on offer, drawn in itself, in a row that scrolls across its form row. A view of its
-/// own, which reads the sheet's margin, since `StyleSections` redraws only as the style changes.
+/// Each typeface on offer, drawn in itself.
 private struct FontRow: View {
     let selected: LayerFont
     let pick: (LayerFont) -> Void
-    @Environment(\.layersSheetMargin) private var margin
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                ForEach(LayerFont.allCases, id: \.self) { font in
-                    FontTile(font: font, isSelected: selected == font) {
-                        pick(font)
-                    }
+        TileRow {
+            ForEach(LayerFont.allCases, id: \.self) { font in
+                FontTile(font: font, isSelected: selected == font) {
+                    pick(font)
                 }
             }
-            // Padded rather than given content margins, so the row scrolls edge to edge. By the
-            // sheet's margin, which other rows' text is in by too, but on iPhone Duo unfolded.
-            .padding(.horizontal, margin)
-            .padding(.vertical, 8)
         }
-        .scrollIndicators(.hidden)
-        .listRowInsets(EdgeInsets())
     }
 }
 

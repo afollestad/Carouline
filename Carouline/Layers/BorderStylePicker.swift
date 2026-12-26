@@ -6,29 +6,20 @@
 import SwiftUI
 
 /// The border styles `surface` takes, each a small frame, or a highlight's box, drawn with its own
-/// edge, in a row that scrolls across its form row.
+/// edge.
 struct BorderStylePicker: View {
     let surface: BorderStyle.Surface
     let selected: BorderStyle
     let pick: (BorderStyle) -> Void
-    @Environment(\.layersSheetMargin) private var margin
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 10) {
-                ForEach(BorderStyle.offered(on: surface), id: \.self) { style in
-                    BorderStyleTile(style: style, isFilled: surface == .highlight, isSelected: style == selected) {
-                        pick(style)
-                    }
+        TileRow {
+            ForEach(BorderStyle.offered(on: surface), id: \.self) { style in
+                BorderStyleTile(style: style, isFilled: surface == .highlight, isSelected: style == selected) {
+                    pick(style)
                 }
             }
-            // Padded rather than given content margins, so the row scrolls edge to edge. By the
-            // sheet's margin, which other rows' text is in by too, but on iPhone Duo unfolded.
-            .padding(.horizontal, margin)
-            .padding(.vertical, 8)
         }
-        .scrollIndicators(.hidden)
-        .listRowInsets(EdgeInsets())
     }
 }
 
