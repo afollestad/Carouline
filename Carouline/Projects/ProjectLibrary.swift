@@ -255,7 +255,9 @@ struct LibraryFailure: Identifiable {
             case .denied: "Carouline can't see your photo library. Allow access in Settings to restore this photo."
             case .originalGone: "The original is no longer in your photo library. Choose another photo, or remove this one."
             case .notShared:
-                "The original isn't shared with Carouline, or it's gone from your library. Allow it in Settings, or choose another photo."
+                // Asked again even once it's allowed in the system's own prompt, which the restore that
+                // brings it up doesn't wait for.
+                "The original isn't shared with Carouline, or it's gone. Allow it in Settings and try again, or choose another photo."
             case nil: "Carouline couldn't read the original from your photo library. Try again later."
             }
         case .saveSlides where Self.isUnwritten(error):

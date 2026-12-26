@@ -9,7 +9,7 @@ import UIKit
 
 /// Reads originals back from the photo library, to restore a copy that went missing.
 nonisolated protocol PhotoLibrarySource: Sendable {
-    /// Whether the library can be read without asking, as after the user allowed full or limited access.
+    /// Whether the library can be read with nothing put up to ask, as after the user allowed full access.
     var canReadWithoutAsking: Bool { get }
     /// Asks for access if the user hasn't been asked, and returns whether reading is allowed.
     func requestReadAccess() async -> Bool
@@ -26,7 +26,8 @@ nonisolated protocol PhotoLibrarySource: Sendable {
 /// The device's photo library through PhotoKit.
 nonisolated struct PhotoKitLibrary: PhotoLibrarySource {
     var canReadWithoutAsking: Bool {
-        [.authorized, .limited].contains(PHPhotoLibrary.authorizationStatus(for: .readWrite))
+        // Not `.limited`, where the first read of each launch asks whether to select more photos.
+        PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized
     }
 
     func requestReadAccess() async -> Bool {
