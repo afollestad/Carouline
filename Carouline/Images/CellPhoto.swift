@@ -48,11 +48,12 @@ struct CellPhoto<Placeholder: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let frame = CropGeometry.frame(imageSize: image.pixelSize, cellSize: proxy.size, crop: image.crop)
+            let fill = CropGeometry.frame(imageSize: image.pixelSize, cellSize: proxy.size, crop: ImageCrop())
             let request = ImageRequest(
                 projectID: projectID,
                 image: image,
                 displayedPixels: max(frame.width, frame.height) * displayScale,
-                cellPixels: max(proxy.size.width, proxy.size.height) * displayScale
+                fillPixels: max(fill.width, fill.height) * displayScale
             )
             // None until the cell is measured, as the strip's aren't on its first pass, since the
             // decode for no size would only be thrown away for the real one.

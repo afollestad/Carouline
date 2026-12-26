@@ -16,15 +16,18 @@ nonisolated struct ImageRequest: Hashable, Sendable {
     let pixelHeight: Int
     let maxPixelSize: Int
 
-    /// `cellPixels` is the longer side of the cell showing the photo, which lifts the cap past a
-    /// preset's cell copy for a panorama's, as wide as several slides.
-    init(projectID: UUID, image: PlacedImage, displayedPixels: CGFloat, cellPixels: CGFloat = 0) {
+    /// `fillPixels` is the photo's longer side as it fills its cell, before any zoom, which lifts
+    /// the cap past a preset's cell copy for a panorama's photo, as wide as several slides, and for
+    /// a long photo that runs far past its cell.
+    init(projectID: UUID, image: PlacedImage, displayedPixels: CGFloat, fillPixels: CGFloat = 0) {
         self.projectID = projectID
         imageID = image.id
         fileFormat = image.fileFormat
         pixelWidth = image.pixelWidth
         pixelHeight = image.pixelHeight
-        maxPixelSize = Self.bucket(for: displayedPixels, upTo: max(CGFloat(ImageImporter.maximumPixelSize), cellPixels))
+        // No further than the copy itself, which a larger bucket would only decode again.
+        let fill = min(fillPixels, CGFloat(max(image.pixelWidth, image.pixelHeight)))
+        maxPixelSize = Self.bucket(for: displayedPixels, upTo: max(CGFloat(ImageImporter.maximumPixelSize), fill))
     }
 
     /// The sizes a decode rounds up to: up to a preset's cell copy, then steps of about half again
@@ -33,8 +36,8 @@ nonisolated struct ImageRequest: Hashable, Sendable {
 
     /// Rounds a size, no larger than `cap`, up to one of `buckets`, so a cell resized or zoomed a
     /// little reuses its decode rather than making another. Capped at a preset's cell copy size,
-    /// or a panorama's cell, even for a wider export's larger copy, since a zoomed photo shows no
-    /// more than its cell, and a whole copy decodes to up to 96 MB.
+    /// or the photo's as it fills its cell, even for a wider export's larger copy, since a zoomed
+    /// photo shows no more than its cell, and a whole copy decodes to up to 96 MB.
     static func bucket(for pixels: CGFloat, upTo cap: CGFloat = CGFloat(ImageImporter.maximumPixelSize)) -> Int {
         buckets.first { CGFloat($0) >= min(pixels, cap) } ?? 12_288
     }
@@ -54,7 +57,7 @@ extension ImageLoading {
     /// own size, as a drag's preview can't.
     func anyCachedImage(of image: PlacedImage, in projectID: UUID) -> CGImage? {
         ImageRequest.buckets.reversed().lazy.compactMap { size in
-            cachedImage(ImageRequest(projectID: projectID, image: image, displayedPixels: CGFloat(size), cellPixels: CGFloat(size)))
+            cachedImage(ImageRequest(projectID: projectID, image: image, displayedPixels: CGFloat(size), fillPixels: CGFloat(size)))
         }.first
     }
 }
