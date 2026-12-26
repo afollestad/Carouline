@@ -323,7 +323,7 @@ struct LayerRendererTests {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        let decoded = LayerRenderer.Picture(try #require(Self.red), for: ImageLayer(image: image, hasShadow: true))
+        let decoded = try LayerRenderer.Picture(#require(Self.red), for: ImageLayer(image: image, hasShadow: true))
         let exported = try #require(UIGraphicsImageRenderer(size: CGSize(width: 800, height: 800), format: format).image { context in
             UIColor.white.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 800, height: 800))

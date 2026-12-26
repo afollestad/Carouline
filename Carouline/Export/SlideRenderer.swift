@@ -16,23 +16,30 @@ nonisolated enum SlideRenderer {
         var layerImages = 0
     }
 
+    enum RenderError: Error {
+        /// A blur or an outline that couldn't be rendered, as iOS refuses the GPU to an app in the
+        /// background. Leaving it out would export a slide unlike the one on screen, unnoticed.
+        case effect
+    }
+
     /// `slide` as `slide.span` images of `size` pixels, handed to `piece` in order: the
     /// background, each cell's photo framed by its crop and clipped to the cell, then its layers
     /// bottom to top. A panorama lays out as one canvas, snapped to whole pixels, and each piece
     /// is a whole slide's width of it, so the pieces meet without a seam and a layer crossing one
     /// splits across them. `image` decodes a photo or picture at the size it's drawn, or returns
-    /// nil when its copy is missing. Counts each missing image once however many pieces it crosses.
+    /// nil when its copy is missing. Counts each missing image once however many pieces it crosses, and
+    /// throws when a blur or an outline can't be rendered.
     static func render(
         _ slide: Slide,
         size: CGSize,
         image: (PlacedImage, CGSize) -> CGImage?,
         piece: (UIImage) throws -> Void
-    ) rethrows -> MissingImages {
+    ) throws -> MissingImages {
         let canvas = CGSize(width: size.width * CGFloat(slide.span), height: size.height)
         var missing = MissingImages()
         // Decoded once for every piece, rather than again for each piece a panorama crosses.
         let photos = decodedPhotos(of: slide, canvas: canvas, missing: &missing.photos, image: image)
-        let pictures = decodedPictures(of: slide, canvas: canvas, missing: &missing.layerImages, image: image)
+        let pictures = try decodedPictures(of: slide, canvas: canvas, missing: &missing.layerImages, image: image)
 
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -43,18 +50,27 @@ nonisolated enum SlideRenderer {
         for index in 0..<slide.span {
             // One piece's render at a time, rather than all of a panorama's at once.
             try autoreleasepool {
+                // Thrown once the drawing ends, since its closure can't throw.
+                var failure: (any Error)?
                 let rendered = renderer.image { context in
                     context.cgContext.interpolationQuality = .high
                     slide.style.background.uiColor.setFill()
                     context.fill(CGRect(origin: .zero, size: size))
                     context.cgContext.translateBy(x: -CGFloat(index) * size.width, y: 0)
                     let shown = CGRect(origin: CGPoint(x: CGFloat(index) * size.width, y: 0), size: size)
-                    for photo in photos {
-                        draw(photo, on: shown, canvas: canvas, in: context.cgContext)
+                    do {
+                        for photo in photos {
+                            try draw(photo, on: shown, canvas: canvas, in: context.cgContext)
+                        }
+                    } catch {
+                        failure = error
                     }
                     for layer in slide.layers {
                         LayerRenderer.draw(layer, picture: pictures[layer.id], in: context.cgContext, canvas: canvas, span: slide.span)
                     }
+                }
+                if let failure {
+                    throw failure
                 }
                 try piece(rendered)
             }
@@ -69,7 +85,7 @@ nonisolated enum SlideRenderer {
     ///
     /// A few pixels past the piece are rendered too, and fall outside it, since Core Image
     /// scaling a part of an image holds its last few pixels at the part's edge.
-    private static func draw(_ photo: DrawnPhoto, on shown: CGRect, canvas: CGSize, in context: CGContext) {
+    private static func draw(_ photo: DrawnPhoto, on shown: CGRect, canvas: CGSize, in context: CGContext) throws {
         context.saveGState()
         defer { context.restoreGState() }
         context.clip(to: photo.cell)
@@ -88,9 +104,10 @@ nonisolated enum SlideRenderer {
         ).scaledBy(x: photo.frame.width / CGFloat(photo.image.width), y: photo.frame.height / CGFloat(photo.image.height)))
         let drawn = visible.insetBy(dx: -Self.renderMargin, dy: -Self.renderMargin)
         let flipped = CGRect(x: drawn.minX, y: canvas.height - drawn.maxY, width: drawn.width, height: drawn.height)
-        if let rendered = LayerImageEffects.render(placed, from: flipped) {
-            UIImage(cgImage: rendered).draw(in: drawn)
+        guard let rendered = LayerImageEffects.render(placed, from: flipped) else {
+            throw RenderError.effect
         }
+        UIImage(cgImage: rendered).draw(in: drawn)
     }
 
     /// Each cell's photo decoded at the size its crop draws it, counting those missing.
@@ -124,7 +141,7 @@ nonisolated enum SlideRenderer {
         canvas: CGSize,
         missing: inout Int,
         image: (PlacedImage, CGSize) -> CGImage?
-    ) -> [UUID: LayerRenderer.Picture] {
+    ) throws -> [UUID: LayerRenderer.Picture] {
         let slideWidth = LayerGeometry.slideWidth(canvas: canvas, span: slide.span)
         var pictures: [UUID: LayerRenderer.Picture] = [:]
         for layer in slide.layers {
@@ -135,7 +152,7 @@ nonisolated enum SlideRenderer {
             if let decoded = image(picture.image, size) {
                 let side = CGFloat(LayerImageEffects.contourSide)
                 let source = picture.hasStyledOutline ? image(picture.image, CGSize(width: side, height: side)) : nil
-                pictures[layer.id] = LayerRenderer.Picture(decoded, contourSource: source, for: picture)
+                pictures[layer.id] = try LayerRenderer.Picture(decoded, contourSource: source, for: picture)
             } else {
                 missing += 1
             }

@@ -4,11 +4,33 @@
 //
 
 import CoreGraphics
+import CoreImage
 import Foundation
 import Testing
 @testable import Carouline
 
+/// Fails to render, as Core Image does when iOS refuses it the GPU.
+private nonisolated final class FailingKernel: CIImageProcessorKernel {
+    override static func process(
+        with inputs: [any CIImageProcessorInput]?,
+        arguments: [String: Any]?,
+        output: any CIImageProcessorOutput
+    ) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+}
+
 struct LayerImageEffectsTests {
+    /// Core Image fills a failed render with nothing, which would export as a missing photo. Twice,
+    /// since it could cache the first.
+    @Test func aFailedRenderGivesNoImage() throws {
+        let extent = CGRect(x: 0, y: 0, width: 50, height: 50)
+        let failing = try FailingKernel.apply(withExtent: extent, inputs: nil, arguments: nil)
+
+        #expect(LayerImageEffects.render(failing, from: extent) == nil)
+        #expect(LayerImageEffects.render(failing, from: extent) == nil)
+    }
+
     /// An image's alpha, a row at a time from the top, at `size` or its own.
     private struct AlphaMap {
         let width: Int

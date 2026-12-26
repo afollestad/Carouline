@@ -32,28 +32,42 @@ nonisolated enum LayerRenderer {
         /// How far a transparent picture's blur spreads past its edges, as a share of its size.
         let spread: CGSize
 
-        init(_ decoded: CGImage, contourSource: CGImage? = nil, for picture: ImageLayer) {
+        /// Throws when its outline or its blur can't be rendered.
+        init(_ decoded: CGImage, contourSource: CGImage? = nil, for picture: ImageLayer) throws {
             let isTransparent = picture.image.fileFormat == .png
             // From the picture before its blur, so the outline stays crisp. Only for a plain
             // border, since a styled one cuts its own edge.
             outline = isTransparent && picture.drawnBorderStyle == .plain ? LayerImageEffects.outline(of: decoded, for: picture) : nil
             contour = picture.hasStyledOutline ? contourSource.flatMap { LayerImageEffects.contour(of: $0, for: picture) } : nil
+            // A border with no width has no outline to render.
+            if isTransparent, picture.borderWidth > 0, picture.drawnBorderStyle == .plain, outline == nil {
+                throw SlideRenderer.RenderError.effect
+            }
+            if picture.hasStyledOutline, contour == nil {
+                throw SlideRenderer.RenderError.effect
+            }
             let size = CGSize(width: decoded.width, height: decoded.height)
             let sigma = LayerGeometry.blurRadius(of: picture, pictureSize: size)
-            if sigma > 0, isTransparent, let blurred = LayerImageEffects.blurredOut(decoded, sigma: sigma) {
+            guard sigma > 0 else {
+                image = decoded
+                spread = .zero
+                return
+            }
+            if isTransparent {
+                guard let blurred = LayerImageEffects.blurredOut(decoded, sigma: sigma) else {
+                    throw SlideRenderer.RenderError.effect
+                }
                 image = blurred
                 spread = CGSize(
                     width: CGFloat(blurred.width - decoded.width) / 2 / size.width,
                     height: CGFloat(blurred.height - decoded.height) / 2 / size.height
                 )
-            } else if sigma > 0, let blurred = LayerImageEffects.render(
-                LayerImageEffects.blurredInPlace(decoded, sigma: sigma),
-                from: CGRect(origin: .zero, size: size)
-            ) {
-                image = blurred
-                spread = .zero
             } else {
-                image = decoded
+                let blurred = LayerImageEffects.blurredInPlace(decoded, sigma: sigma)
+                guard let rendered = LayerImageEffects.render(blurred, from: CGRect(origin: .zero, size: size)) else {
+                    throw SlideRenderer.RenderError.effect
+                }
+                image = rendered
                 spread = .zero
             }
         }

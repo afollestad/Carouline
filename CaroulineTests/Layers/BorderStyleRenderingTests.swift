@@ -40,7 +40,7 @@ struct BorderStyleRenderingTests {
 
     /// `layer` drawn as the export draws it, a red picture over `background`.
     private func exported(_ layer: Layer, background: UIColor = .white) throws -> CGImage {
-        let picture = LayerRenderer.Picture(try #require(Self.red), for: try #require(layer.picture))
+        let picture = try LayerRenderer.Picture(#require(Self.red), for: #require(layer.picture))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -101,7 +101,7 @@ struct BorderStyleRenderingTests {
             borderStyle: .jagged
         )
         let layer = Layer(id: UUID(uuid: (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16)), content: .image(picture))
-        let decoded = LayerRenderer.Picture(disk, contourSource: disk, for: picture)
+        let decoded = try LayerRenderer.Picture(disk, contourSource: disk, for: picture)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -241,7 +241,7 @@ struct BorderStyleRenderingTests {
         let screen = try #require(renderer.cgImage)
         // The same 672 pixels, a 600-pixel picture and its border on a slide 1,200 wide, moved
         // onto an 800-pixel square.
-        let decoded = LayerRenderer.Picture(try #require(Self.red), for: try #require(layer.picture))
+        let decoded = try LayerRenderer.Picture(#require(Self.red), for: #require(layer.picture))
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true

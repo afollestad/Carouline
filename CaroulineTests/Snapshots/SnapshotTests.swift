@@ -377,7 +377,7 @@ extension ScreenSnapshotting {
     /// `project`'s first slide as the export draws it, filling the screen's width.
     func exportedSlide(_ project: Project) throws -> some View {
         var pieces: [UIImage] = []
-        _ = SlideRenderer.render(project.slides[0], size: project.aspectRatio.exportSize) { image, size in
+        _ = try SlideRenderer.render(project.slides[0], size: project.aspectRatio.exportSize) { image, size in
             SampleImages.image(for: image, maxPixelSize: Int(max(size.width, size.height)))
         } piece: { piece in
             pieces.append(piece)

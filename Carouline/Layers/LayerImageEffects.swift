@@ -34,8 +34,10 @@ nonisolated enum LayerImageEffects {
 
     private static let sRGB = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
     /// One context for every render, which is costly to make. It works in sRGB, so the border's
-    /// color goes in as it's stored, and the shape's levels are numbers no conversion touches.
-    private static let context = CIContext(options: [.workingColorSpace: sRGB, .outputColorSpace: sRGB])
+    /// color goes in as it's stored, and the shape's levels are numbers no conversion touches. It
+    /// caches nothing, or a render that failed would be blank from the cache the next time, without
+    /// failing again.
+    private static let context = CIContext(options: [.workingColorSpace: sRGB, .outputColorSpace: sRGB, .cacheIntermediates: false])
     /// Recent screen renders, so a layer drawn anew, as when it's selected or its editor opens,
     /// shows its outline at once. About a dozen of the largest, and it empties under memory
     /// pressure. `NSCache` is safe to use from any thread.
@@ -56,7 +58,8 @@ nonisolated enum LayerImageEffects {
     static let coreShare: CGFloat = 0.4
 
     /// The outline of `image`'s opaque shape grown by `width` pixels all round, filled with
-    /// `color`, on a canvas `width` larger than `image` on each side, or nil when there's no width.
+    /// `color`, on a canvas `width` larger than `image` on each side, or nil when there's no width or
+    /// the render fails.
     /// The shape is the image's alpha cut at half, so a faint soft edge or drop shadow doesn't
     /// swell the outline into a blob.
     static func outline(of image: CGImage, width: CGFloat, color: RGBColor) -> CGImage? {
@@ -92,7 +95,13 @@ nonisolated enum LayerImageEffects {
             "inputAVector": CIVector(x: 1, y: 0, z: 0, w: 0),
             "inputBiasVector": CIVector(x: color.red, y: color.green, z: color.blue, w: 0)
         ])
-        return context.createCGImage(outline, from: canvas, format: .RGBA8, colorSpace: sRGB)
+        // Stretched to whole pixels, which it's drawn back from.
+        let pixels = CGRect(x: 0, y: 0, width: canvas.width.rounded(.up), height: canvas.height.rounded(.up))
+        let fitted = outline.transformed(by: CGAffineTransform(
+            scaleX: pixels.width / canvas.width,
+            y: pixels.height / canvas.height
+        ).translatedBy(x: -canvas.minX, y: -canvas.minY))
+        return render(fitted, from: pixels)
     }
 
     /// `input`'s shape, its alpha cut at half, blurred by the Gaussian whose `cutLevel` reaches
@@ -117,7 +126,8 @@ nonisolated enum LayerImageEffects {
     }
 
     /// The outline `outline(of:width:color:)` fills, `width` pixels round `image`'s shape, traced
-    /// as loops, and its core, `coreShare` as wide, or nil when there's no width.
+    /// as loops, and its core, `coreShare` as wide, or nil when there's no width or the render
+    /// fails. A shape too faint to outline has no loops.
     static func contour(of image: CGImage, width: CGFloat) -> StickerContour? {
         guard width > 0 else {
             return nil
@@ -132,7 +142,7 @@ nonisolated enum LayerImageEffects {
     }
 
     /// Where `field`'s red crosses `cutLevel` over `canvas`, as loops in shares of the canvas from
-    /// its top left, so they fit a frame of any size.
+    /// its top left, so they fit a frame of any size, or nil when it can't be rendered.
     private static func trace(_ field: CIImage, canvas: CGRect) -> [[CGPoint]]? {
         let bounds = canvas.integral
         let width = Int(bounds.width)
@@ -145,9 +155,17 @@ nonisolated enum LayerImageEffects {
             guard let base = bytes.baseAddress else {
                 return false
             }
+            let destination = CIRenderDestination(
+                bitmapData: base,
+                width: width,
+                height: height,
+                bytesPerRow: width * MemoryLayout<Float>.size,
+                format: .Rf
+            )
             // Levels as numbers, which no color conversion touches, with the top row first.
-            context.render(field, toBitmap: base, rowBytes: width * MemoryLayout<Float>.size, bounds: bounds, format: .Rf, colorSpace: nil)
-            return true
+            destination.colorSpace = nil
+            destination.isFlipped = true
+            return isRendered(field, from: bounds, to: destination)
         }
         guard isRendered else {
             return nil
@@ -180,10 +198,38 @@ nonisolated enum LayerImageEffects {
         return render(input.applyingGaussianBlur(sigma: sigma), from: canvas)
     }
 
-    /// `image`'s pixels in `rect`, measured up from its bottom, as Core Image measures, in 8-bit
-    /// sRGB.
+    /// `image`'s pixels in `rect`, whole pixels measured up from its bottom, as Core Image measures,
+    /// in 8-bit sRGB, or nil when they can't be rendered.
     static func render(_ image: CIImage, from rect: CGRect) -> CGImage? {
-        context.createCGImage(image, from: rect, format: .RGBA8, colorSpace: sRGB)
+        guard let bitmap = CGContext(
+            data: nil,
+            width: Int(rect.width),
+            height: Int(rect.height),
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: sRGB,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = bitmap.data else {
+            return nil
+        }
+        let destination = CIRenderDestination(
+            bitmapData: data,
+            width: bitmap.width,
+            height: bitmap.height,
+            bytesPerRow: bitmap.bytesPerRow,
+            format: .RGBA8
+        )
+        destination.colorSpace = sRGB
+        destination.isFlipped = true
+        return isRendered(image, from: rect, to: destination) ? bitmap.makeImage() : nil
+    }
+
+    /// Renders `image` as a task, since `createCGImage` and `render(_:toBitmap:)` can't say that
+    /// they failed, as they do when iOS refuses the GPU to an app in the background, and give a
+    /// blank picture instead.
+    private static func isRendered(_ image: CIImage, from rect: CGRect, to destination: CIRenderDestination) -> Bool {
+        let task = try? context.startTask(toRender: image, from: rect, to: destination, at: .zero)
+        return (try? task?.waitUntilCompleted()) != nil
     }
 
     /// `image`'s outline for `picture`'s border, which is a share of the picture's longer side.
