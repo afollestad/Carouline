@@ -28,10 +28,15 @@ install_brew_formula() {
 
 install_brew_formula xcsift
 install_brew_formula swiftlint
-# Taps, drags and reads the simulator's accessibility tree without the host's cursor.
-install_brew_formula cameroncooke/axe/axe
-# Folds, unfolds and rotates the iPhone Duo simulator, which simctl can't, for screenshots.sh.
-install_brew_formula skarol/tap/duoctl
+# CI drives no simulator by hand and takes no screenshots, so it doesn't run these third parties' code.
+if [ -z "${CI:-}" ]; then
+  # Taps, drags and reads the simulator's accessibility tree without the host's cursor.
+  install_brew_formula cameroncooke/axe/axe
+  # Folds, unfolds and rotates the iPhone Duo simulator, which simctl can't, for screenshots.sh.
+  install_brew_formula skarol/tap/duoctl
+else
+  echo "Skipping axe, duoctl and the simulators for screenshots, since CI is set"
+fi
 
 "$repo_root/scripts/install-git-hooks.sh" || echo "warning: no pre-commit hook was installed, for the reason above." >&2
 
@@ -85,9 +90,11 @@ create_simulator() {
 for device in "$snapshot_phone_device" "$snapshot_wide_device"; do
   create_simulator "$device" "$snapshot_ios_version" "$(snapshot_simulator_name "$device")"
 done
-for device in "${screenshot_devices[@]}"; do
-  create_simulator "$device"
-done
+if [ -z "${CI:-}" ]; then
+  for device in "${screenshot_devices[@]}"; do
+    create_simulator "$device"
+  done
+fi
 
 echo "Setup complete. Next steps:"
 echo "  1. Build with ./scripts/build.sh"
