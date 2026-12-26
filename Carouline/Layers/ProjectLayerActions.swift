@@ -141,12 +141,9 @@ struct ProjectLayerActions {
             slideID: slideID,
             session: session,
             actions: actions,
-            dynamicTypeSize: dynamicTypeSize
-        ) {
-            // However it went: one whose slide was deleted under it closes without its binding
-            // being set.
-            presenter.dismiss(.layers(slideID))
-            presenter.presentPending()
-        }
+            dynamicTypeSize: dynamicTypeSize,
+            onShown: { presenter.appeared(.layers(slideID)) },
+            onGone: { presenter.disappeared(.layers(slideID)) }
+        )
     }
 }

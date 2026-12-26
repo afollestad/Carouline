@@ -14,6 +14,13 @@ struct PresentationQueueTests {
         case layout(Int)
     }
 
+    private func queue(showing sheet: Sheet) -> PresentationQueue<Sheet> {
+        var queue = PresentationQueue<Sheet>()
+        queue.present(sheet)
+        queue.appeared(sheet)
+        return queue
+    }
+
     @Test func opensRightAwayWhenNothingIsOpen() {
         var queue = PresentationQueue<Sheet>()
 
@@ -26,59 +33,90 @@ struct PresentationQueueTests {
     /// Opening another while one is up would never show, so the open one closes first and the
     /// next waits until it has gone.
     @Test func closesWhatsOpenAndHoldsTheNextUntilItHasGone() {
-        var queue = PresentationQueue<Sheet>()
-        queue.present(.style)
+        var queue = queue(showing: .style)
 
         queue.present(.export)
-
+        #expect(queue.current == nil)
+        queue.presentPending()
         #expect(queue.current == nil)
         #expect(queue.pending == .export)
-        queue.presentPending()
+
+        queue.disappeared(.style)
         #expect(queue.current == .export)
         #expect(queue.pending == nil)
     }
 
-    @Test func askingForWhatsOpenChangesNothing() {
-        var queue = PresentationQueue<Sheet>()
-        queue.present(.style)
+    /// As a tap beside a slide's layers closes them, with the slides in reach while they go.
+    @Test func holdsWhatsAskedForWhileOneClosesOnItsOwn() {
+        var queue = queue(showing: .style)
+        queue.dismiss(.style)
 
         queue.present(.style)
-
-        #expect(queue.current == .style)
-        #expect(queue.pending == nil)
-    }
-
-    /// An ask while one is closing waits for it too, rather than opening as it goes, which would
-    /// never show and leave the earlier ask to open later.
-    @Test func theLatestAskWinsWhileOneIsClosing() {
-        var queue = PresentationQueue<Sheet>()
-        queue.present(.style)
-        queue.present(.export)
-
-        queue.present(.layout(1))
         #expect(queue.current == nil)
-        #expect(queue.pending == .layout(1))
-        queue.presentPending()
+        queue.present(.export)
+        #expect(queue.current == nil)
+        queue.present(.layout(1))
+        queue.disappeared(.style)
 
         #expect(queue.current == .layout(1))
         #expect(queue.pending == nil)
     }
 
-    /// The closed presentation's content disappears after the next has opened when nothing was
-    /// held back, which mustn't open anything.
-    @Test func presentingPendingWithNothingHeldBackChangesNothing() {
+    @Test func reopensWhatsAskedForAsItCloses() {
+        var queue = queue(showing: .style)
+        queue.dismiss(.style)
+
+        queue.present(.style)
+        queue.disappeared(.style)
+
+        #expect(queue.current == .style)
+        #expect(queue.pending == nil)
+    }
+
+    @Test func askingForWhatsOpenChangesNothing() {
+        var queue = queue(showing: .style)
+
+        queue.present(.style)
+
+        #expect(queue.current == .style)
+        #expect(queue.pending == nil)
+    }
+
+    /// SwiftUI drops some, as one asked for while the photo picker is closing.
+    @Test func whatNeverShowedHoldsNothingBackAndOpensWhenAskedForAgain() {
         var queue = PresentationQueue<Sheet>()
         queue.present(.style)
 
+        queue.present(.style)
+        #expect(queue.current == nil)
         queue.presentPending()
-
         #expect(queue.current == .style)
+
+        queue.present(.export)
+        #expect(queue.current == nil)
+        queue.presentPending()
+        #expect(queue.current == .export)
+        #expect(queue.pending == nil)
+    }
+
+    /// SwiftUI can repeat an appearance, and leave out the dismissal, as when a slide goes with its
+    /// layers open.
+    @Test func goingClosesItWhateverSwiftUIReports() {
+        var queue = queue(showing: .style)
+        queue.appeared(.style)
+
+        queue.disappeared(.style)
+        #expect(queue.current == nil)
+        queue.present(.export)
+
+        #expect(queue.current == .export)
     }
 
     /// A dismissal reported late, after another opened, leaves the new one alone.
     @Test func dismissingClosesOnlyWhatsStillOpen() {
-        var queue = PresentationQueue<Sheet>()
+        var queue = queue(showing: .style)
         queue.present(.export)
+        queue.disappeared(.style)
 
         queue.dismiss(.style)
         #expect(queue.current == .export)

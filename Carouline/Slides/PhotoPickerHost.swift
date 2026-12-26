@@ -43,8 +43,8 @@ struct PhotoPickerHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The only presentation with no content to call `presentPending()` as it goes, which
-            // it needn't, since it covers the screen and nothing can be asked for behind it.
+            // The only presentation with no content to report, so nothing asked for waits for it to
+            // go. It covers the screen, so that's only as it closes, when asking again opens it.
             .photosPicker(
                 isPresented: isPresented,
                 selection: $pickedItems,

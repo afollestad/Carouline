@@ -12,8 +12,7 @@ struct ProjectToolbar: ToolbarContent {
     let exporter: SlideExporter
     @Binding var isExporting: Bool
     let onShare: () -> Void
-    /// Runs as the popover's content goes, once it no longer covers the screen.
-    let onPopoverGone: () -> Void
+    @Binding var presenter: PresentationQueue<ProjectPresentation>
     @Environment(\.shownPopovers) private var popovers
 
     var body: some ToolbarContent {
@@ -30,7 +29,7 @@ struct ProjectToolbar: ToolbarContent {
             .popover(isPresented: $isExporting) {
                 ExportSheet(project: project, exporter: exporter)
                     .frame(idealWidth: 420)
-                    .onDisappear(perform: onPopoverGone)
+                    .reports(.export, to: $presenter)
                     .countsAsPopover()
             }
     }
@@ -49,7 +48,7 @@ struct ProjectToolbar: ToolbarContent {
                     ),
                     isExporting: $isExporting,
                     onShare: { isExporting = true },
-                    onPopoverGone: {}
+                    presenter: .constant(PresentationQueue())
                 )
             }
     }

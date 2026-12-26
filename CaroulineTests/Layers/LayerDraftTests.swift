@@ -213,6 +213,7 @@ struct LayerDraftTests {
         actions.openSheet(slideID, [.add])
         #expect(session.sheetPath == [.add])
         #expect(presenter.current == .layers(slideID))
+        presenter.appeared(.layers(slideID))
         actions.openSheet(slideID, [])
         #expect(session.sheetPath.isEmpty)
         actions.edit(address(layer))

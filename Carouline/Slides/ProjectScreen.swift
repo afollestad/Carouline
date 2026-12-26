@@ -21,8 +21,6 @@ struct ProjectScreen: View {
     @State private var layerSession: LayerSession
     /// The photo held to put in whichever cell is tapped next, as moving one without a drag does.
     @State private var held: HeldPhoto?
-    /// A held photo waiting for the slide the layout sheet adds, which takes it in its first cell.
-    @State private var heldForNewSlide: HeldPhoto?
     @State private var trayRemovals: TrayRemovals
     /// A tray photo held down, to see it larger or carry it onto a cell.
     @State private var trayPress: TrayPress
@@ -154,19 +152,12 @@ struct ProjectScreen: View {
                 select(nil)
                 presenter.present(.export)
             },
-            onPopoverGone: exportGone
+            presenter: $presenter
         )
     }
 
     private var exporter: SlideExporter {
         SlideExporter(paths: library.store.paths, windowID: windowID)
-    }
-
-    /// Closes the export however it went, then opens what's waiting, so one that never shows can't
-    /// stay asked for, which would keep anything else from opening.
-    private func exportGone() {
-        presenter.dismiss(.export)
-        presenter.presentPending()
     }
 
     /// The screen's sheet, which shows the layout sheet and the export and layers sheets wherever
@@ -183,6 +174,7 @@ struct ProjectScreen: View {
                     held = nil
                 }
             }
+            .onChange(of: presenter.pending) { presenter.presentPending() }
             .modifier(PhotoPickerHost(library: library, removals: trayRemovals, presented: presenting.pickTarget))
             .fullScreenCover(item: presenting.cameraTarget) { target in
                 CameraPicker { image in
@@ -191,7 +183,7 @@ struct ProjectScreen: View {
                     }
                 }
                 .ignoresSafeArea()
-                .onDisappear { presenter.presentPending() }
+                .reports(.camera(target), to: $presenter)
             }
             #if DEBUG
             .modifier(ProjectDebugLaunch(
@@ -212,16 +204,12 @@ struct ProjectScreen: View {
         switch item {
         case .layout(let purpose):
             layoutSheet(for: purpose, in: project)
-                .onDisappear {
-                    // Let go of when the sheet closes without a new slide to take it.
-                    heldForNewSlide = nil
-                    presenter.presentPending()
-                }
+                .reports(item, to: $presenter)
         case .export:
             ExportSheet(project: project, exporter: exporter)
-                .onDisappear(perform: exportGone)
+                .reports(item, to: $presenter)
         case .layers(let slideID):
-            // Its `onGone` closes it and opens what's waiting.
+            // Reports itself, after its own saves.
             layerActions.sheet(slideID)
         case .photoPicker, .camera:
             EmptyView()
@@ -343,18 +331,13 @@ struct ProjectScreen: View {
 
     /// Opens the layout sheet for a new slide, which takes any held photo in its first cell.
     private func addSlide() {
-        if let held {
-            startSlide(with: held)
-        } else {
-            presenter.present(.layout(.newSlide))
-        }
+        startSlide(with: held)
     }
 
     /// Opens the layout sheet for a new slide that takes `photo` in its first cell.
-    private func startSlide(with photo: HeldPhoto) {
+    private func startSlide(with photo: HeldPhoto?) {
         held = nil
-        heldForNewSlide = photo
-        presenter.present(.layout(.newSlide))
+        presenter.present(.layout(.newSlide(photo)))
     }
 
     /// Whether the tray shows: while nothing else takes the bottom of the screen.
@@ -468,8 +451,7 @@ struct ProjectScreen: View {
 
     private func layoutSheet(for purpose: LayoutPurpose, in project: Project) -> some View {
         SlideLayoutSheet(library: library, project: project, purpose: purpose) { slideID, isFirst in
-            if let photo = heldForNewSlide {
-                heldForNewSlide = nil
+            if case .newSlide(let photo?) = purpose {
                 Task {
                     await library.land(photo, at: CellAddress(projectID: projectID, slideID: slideID, index: 0))
                 }

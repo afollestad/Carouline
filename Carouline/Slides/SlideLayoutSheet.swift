@@ -7,7 +7,8 @@ import SwiftUI
 
 /// What the layout sheet is choosing for.
 enum LayoutPurpose: Hashable, Identifiable {
-    case newSlide
+    /// A slide that takes the photo, if any, in its first cell.
+    case newSlide(HeldPhoto?)
     case change(UUID)
 
     var id: Self { self }

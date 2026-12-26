@@ -5,7 +5,9 @@
 
 import SwiftUI
 
-/// What the project screen opens over itself.
+/// What the project screen opens over itself. Each one's content reports itself to the screen's
+/// `PresentationQueue`, or what's asked for as it closes is lost, except the photo picker, which
+/// has none of ours.
 enum ProjectPresentation: Hashable, Identifiable {
     case layout(LayoutPurpose)
     case photoPicker(PickTarget)

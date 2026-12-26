@@ -11,8 +11,8 @@ import Testing
 @MainActor
 struct ProjectPresentationTests {
     @Test func opensTheLayoutSheetAsASheetEverywhere() {
-        #expect(ProjectPresentation.layout(.newSlide).opensAsSheet(prefersSheets: true))
-        #expect(ProjectPresentation.layout(.newSlide).opensAsSheet(prefersSheets: false))
+        #expect(ProjectPresentation.layout(.newSlide(nil)).opensAsSheet(prefersSheets: true))
+        #expect(ProjectPresentation.layout(.newSlide(nil)).opensAsSheet(prefersSheets: false))
     }
 
     /// A wider screen's popovers point at what opened them, and a compact width's are sheets, since
@@ -47,7 +47,7 @@ struct ProjectPresentationTests {
     /// does nothing else. The others close themselves on a tap outside.
     @Test func closesOnlyALayersSheetOnABackgroundTap() {
         #expect(ProjectPresentation.layers(UUID()).closesOnBackgroundTap)
-        for presentation in [ProjectPresentation.layout(.newSlide), .export, .photoPicker(.cells(Self.cell, limit: 1)), .camera(Self.cell)] {
+        for presentation in [ProjectPresentation.layout(.newSlide(nil)), .export, .photoPicker(.cells(Self.cell, limit: 1)), .camera(Self.cell)] {
             #expect(!presentation.closesOnBackgroundTap)
         }
     }

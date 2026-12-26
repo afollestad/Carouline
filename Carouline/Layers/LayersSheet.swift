@@ -17,7 +17,8 @@ struct LayersSheet: View {
     /// The screen's text size. The strip caps its own, which an iPad's popover, presented from a
     /// slide, would otherwise take, and sheets stay uncapped.
     let dynamicTypeSize: DynamicTypeSize
-    /// Runs as the sheet's content goes, once it no longer covers the screen.
+    let onShown: () -> Void
+    /// Runs as the sheet's content goes, once it has saved and no longer covers the screen.
     let onGone: () -> Void
     @State private var height = SheetHeight.resting
     /// Whether the sheet's content has gone, after which neither its geometry, still changing as
@@ -208,6 +209,7 @@ struct LayersSheet: View {
         }
         .onAppear {
             isGone = false
+            onShown()
         }
         .task {
             addOnOpening()
@@ -444,7 +446,9 @@ private struct SheetInsetsReader: UIViewRepresentable {
                 slideID: project.slides[0].id,
                 session: LayerSession(),
                 actions: .preview,
-                dynamicTypeSize: .large
-            ) {}
+                dynamicTypeSize: .large,
+                onShown: {},
+                onGone: {}
+            )
         }
 }

@@ -49,7 +49,7 @@ struct ProjectDebugLaunch: ViewModifier {
         let layerSlideID = selectedLayer()?.slideID ?? slides.first?.id
         switch debug?.sheet {
         case .export: present(.export)
-        case .layout: present(.layout(.newSlide))
+        case .layout: present(.layout(.newSlide(nil)))
         case .layers: layerSlideID.map { layerActions.openSheet($0, []) }
         case .addLayer: layerSlideID.map { layerActions.openSheet($0, [.add]) }
         case .editLayer: selectedLayer().map { layerActions.edit($0) }

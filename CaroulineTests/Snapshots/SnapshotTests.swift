@@ -247,8 +247,10 @@ extension ScreenSnapshotting {
             slideID: project.slides[0].id,
             session: session,
             actions: .preview,
-            dynamicTypeSize: .large
-        ) {}
+            dynamicTypeSize: .large,
+            onShown: {},
+            onGone: {}
+        )
         .environment(\.imageLoader, imageLoader)
     }
 
