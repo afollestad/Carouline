@@ -73,7 +73,7 @@ struct SlideStrip: View {
             } else {
                 // A tray photo carried over the slides brings them forward as a drop does.
                 let hoverSlideID = dropHoverSlideID ?? trayPress?.hoverSlideID
-                strip(screenPoint: 1 / fit.scale)
+                strip(scale: fit.scale)
                     .task(id: hoverSlideID) {
                         await bringForward(hovered: hoverSlideID)
                     }
@@ -191,7 +191,7 @@ struct SlideStrip: View {
         )
     }
 
-    private func strip(screenPoint: CGFloat) -> some View {
+    private func strip(scale: CGFloat) -> some View {
         let numbers = project.slideNumbers
         let built = builtSlides
         return ScrollView(.horizontal) {
@@ -200,7 +200,7 @@ struct SlideStrip: View {
             // build their photos and layers.
             HStack(spacing: Self.spacing) {
                 ForEach(Array(project.slides.enumerated()), id: \.element.id) { index, slide in
-                    card(for: slide, at: index, numbers: numbers[index], buildsPhotos: built.contains(index), screenPoint: screenPoint)
+                    card(for: slide, at: index, numbers: numbers[index], buildsPhotos: built.contains(index), screenPoint: 1 / scale)
                 }
                 AddSlideButton(size: Self.addButtonSize, action: onAddSlide)
                     // Over room as tall as a caption's, so it centers on the slides beside it rather
@@ -244,8 +244,8 @@ struct SlideStrip: View {
         .scrollEdgeEffectStyle(.soft, for: .top)
         // Cut off where the column starts, as the scroll view reaches on under it whatever its
         // safe area, and kept from taking taps there, which a clip alone still lets through.
-        .clipShape(TrailingClip(isClipping: barColumnWidth > 0))
-        .contentShape(TrailingClip(isClipping: barColumnWidth > 0))
+        .clipShape(TrailingClip(isClipping: barColumnWidth > 0, scale: scale))
+        .contentShape(TrailingClip(isClipping: barColumnWidth > 0, scale: scale))
     }
 
     /// The slide at `index` in the strip, numbered `numbers` in the carousel, with its photos and
