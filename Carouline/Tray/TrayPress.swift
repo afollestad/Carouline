@@ -40,9 +40,13 @@ struct TrayLayout: Equatable {
     }
 
     /// The photo under `x` along the stack, or else the nearest, so a finger between two, past
-    /// either end or over a place held for a photo on its way in still finds one.
-    func photo(atX x: CGFloat) -> Slot? {
-        slots.min { Self.distance(from: x, to: $0) < Self.distance(from: x, to: $1) }
+    /// either end or over a place held for a photo on its way in still finds one. Of those at least
+    /// partly in `shown`, the stretch of the stack in view, unless that has none.
+    func photo(atX x: CGFloat, showing shown: ClosedRange<CGFloat>? = nil) -> Slot? {
+        let inView = slots.filter { slot in
+            shown.map { slot.maxX > $0.lowerBound && slot.minX < $0.upperBound } ?? true
+        }
+        return (inView.isEmpty ? slots : inView).min { Self.distance(from: x, to: $0) < Self.distance(from: x, to: $1) }
     }
 
     private static func distance(from x: CGFloat, to slot: Slot) -> CGFloat {
@@ -130,7 +134,7 @@ final class TrayPress {
     func begin(at location: CGPoint) {
         reset()
         self.location = location
-        magnify(layout.photo(atX: contentX(location.x))?.photoID)
+        magnify(photo(at: location))
         updateEdge()
     }
 
@@ -146,11 +150,11 @@ final class TrayPress {
             phase = .carrying
             retarget()
         case .scrubbing:
-            magnify(layout.photo(atX: contentX(location.x))?.photoID)
+            magnify(photo(at: location))
         case .carrying where location.y >= capsule.minY:
             phase = .scrubbing
             retarget()
-            magnify(layout.photo(atX: contentX(location.x))?.photoID)
+            magnify(photo(at: location))
         case .carrying:
             retarget()
         }
@@ -183,9 +187,15 @@ final class TrayPress {
         updateAnchor()
     }
 
-    /// The photo under a pointer at `location`, as a secondary click finds it.
+    /// The photo under a finger or a pointer at `location`, or past either end of the tray, the one
+    /// showing nearest it.
     func photo(at location: CGPoint) -> UUID? {
-        layout.photo(atX: contentX(location.x))?.photoID
+        // Not measured yet, nothing says what's in view.
+        guard capsule.width > 0 else {
+            return layout.photo(atX: contentX(location.x))?.photoID
+        }
+        let shown = offset...(offset + capsule.width)
+        return layout.photo(atX: min(max(contentX(location.x), shown.lowerBound), shown.upperBound), showing: shown)?.photoID
     }
 
     /// How fast the tray scrolls itself, in points a second, for a finger at either end, as the
@@ -267,7 +277,7 @@ final class TrayPress {
     /// moves under it.
     private func trayMoved() {
         if phase == .scrubbing, photoID != nil, let location {
-            magnify(layout.photo(atX: contentX(location.x))?.photoID)
+            magnify(photo(at: location))
         } else {
             updateAnchor()
         }

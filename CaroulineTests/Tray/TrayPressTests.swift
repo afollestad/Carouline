@@ -219,6 +219,29 @@ struct TrayPressTests {
         #expect(press.scrolled(by: 1) == 30)
     }
 
+    /// Scrolled partway, where the portrait has only just gone and is nearer the end than the
+    /// landscape, whose edge is in a little.
+    @Test func findsAPhotoInViewPastEitherEnd() {
+        let press = trayPress()
+        press.trayScrolled(to: 50, maxOffset: 67)
+
+        press.begin(at: CGPoint(x: 60, y: 728))
+        #expect(press.photoID == landscape.id)
+        press.move(to: CGPoint(x: 400, y: 728))
+        #expect(press.photoID == square.id)
+    }
+
+    /// With only places held for photos on their way in showing, the press goes on with the nearest
+    /// photo out of view.
+    @Test func findsAPhotoOutOfViewWithNoneInIt() {
+        let press = trayPress(maxOffset: 400)
+        press.setLayout(TrayLayout(photos: [portrait, landscape, square], importingCount: 6))
+        press.trayScrolled(to: 200, maxOffset: 400)
+
+        press.begin(at: CGPoint(x: 160, y: 728))
+        #expect(press.photoID == square.id)
+    }
+
     @Test func findsThePhotoUnderAPointer() {
         let press = trayPress()
         press.trayScrolled(to: 67, maxOffset: 67)
