@@ -69,6 +69,20 @@ struct LayerImageEffectsTests {
         }
     }
 
+    /// A thin border still leaves what's past its reach clear, and rings its shape.
+    @Test(arguments: [0.5, 1, 2])
+    func aThinBorderLeavesTheRestClear(width: Double) throws {
+        let source = try image(width: 100, height: 100) { context in
+            context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 40, y: 40, width: 20, height: 20))
+        }
+        let alpha = try AlphaMap(try #require(LayerImageEffects.outline(of: source, width: width, color: .white)))
+
+        #expect(alpha[2, 2] == 0)
+        #expect(alpha[alpha.width / 2, 20] == 0)
+        #expect(alpha[alpha.width / 2, alpha.height / 2] == 255)
+    }
+
     @Test(arguments: [4.0, 12.0, 60.0])
     func growsAStraightEdgeByItsWidth(width: Double) throws {
         let source = try halfClear()

@@ -70,15 +70,18 @@ nonisolated enum LayerImageEffects {
         let sigma = width / outlineReach
         // How far the blurred edge falls across a pixel at the cut.
         let spread = edgeSlope / sigma
-        let low = cutLevel - spread / 2
+        // Never below none, as a border under about 2.5 pixels would reach, or it tints the empty
+        // canvas all round the shape.
+        let low = max(0, cutLevel - spread / 2)
+        let ramp = cutLevel + spread / 2 - low
         let level = blurredShape(of: input, width: width, canvas: canvas)
             // The cut, ramped over about a pixel, in red.
             .applyingFilter("CIColorMatrix", parameters: [
-                "inputRVector": CIVector(x: 1 / spread, y: 0, z: 0, w: 0),
+                "inputRVector": CIVector(x: 1 / ramp, y: 0, z: 0, w: 0),
                 "inputGVector": none,
                 "inputBVector": none,
                 "inputAVector": alpha,
-                "inputBiasVector": CIVector(x: -low / spread, y: 0, z: 0, w: 0)
+                "inputBiasVector": CIVector(x: -low / ramp, y: 0, z: 0, w: 0)
             ])
             .applyingFilter("CIColorClamp")
         // The border's color, as opaque as the ramp says.
