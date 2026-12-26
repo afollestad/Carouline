@@ -5,29 +5,6 @@
 
 import SwiftUI
 
-/// Something the strip can scroll to: a slide, or the button after the last one.
-nonisolated enum StripItem: Hashable {
-    case slide(UUID)
-    case add
-}
-
-extension Project {
-    /// The slide in the middle of the strip at `position`, which lights the backdrop.
-    func frontSlide(at position: StripItem?) -> Slide? {
-        switch position {
-        case .slide(let slideID): slides.first { $0.id == slideID } ?? slides.first
-        case .add: slides.last
-        case nil: slides.first
-        }
-    }
-
-    /// Whether slide `slideID` is in the middle of the strip at `position`, which with none set
-    /// yet rests on the first slide.
-    func isFront(_ slideID: UUID, at position: StripItem?) -> Bool {
-        (position ?? slides.first.map { .slide($0.id) }) == .slide(slideID)
-    }
-}
-
 /// A project's slides side by side, with the button for another after the last.
 struct SlideStrip: View {
     let project: Project
@@ -54,7 +31,7 @@ struct SlideStrip: View {
     let onMove: (UUID, Int) -> Void
     let onDelete: (UUID) -> Void
     let onSetSpan: (UUID, Int) -> Void
-    @State private var size: CGSize = .zero
+    @State private var room = StripRoom()
     /// Where the slides holding a selection are, which the selection's gesture moves it on.
     @State private var slideFrames = SlideFrames()
     /// Whether the strip holds still for a gesture moving the selection, which starts on it or
@@ -102,13 +79,13 @@ struct SlideStrip: View {
                     }
             }
         }
-        .onGeometryChange(for: CGSize.self) { proxy in
-            proxy.size
-        } action: { size in
+        .onGeometryChange(for: StripRoom.self) { proxy in
+            StripRoom(size: proxy.size, leading: proxy.safeAreaInsets.leading, trailing: proxy.safeAreaInsets.trailing)
+        } action: { room in
             // At once, as without a sheet, so `fit` animates for the sheet's room alone, not for the
             // sizes a strip appearing under an open sheet measures, which grow its slides from nothing.
             withTransaction(\.disablesAnimations, true) {
-                self.size = size
+                self.room = room
             }
         }
         .background {
@@ -166,6 +143,10 @@ struct SlideStrip: View {
                 }
                 .ignoresSafeArea()
         }
+    }
+
+    private var size: CGSize {
+        room.size
     }
 
     /// How far a column of bar buttons reaches in from the trailing edge, as iPhone Duo stacks them
@@ -230,12 +211,14 @@ struct SlideStrip: View {
             // a card its caption widens. Padding rather than `contentMargins`, which stop
             // view-aligned scrolling from snapping and shift a centered `scrollPosition` off the
             // middle of the screen.
-            .padding(.leading, max(0, (size.width - slideWidth) / 2 - (cards.first?.inset(slideWidth: slideWidth) ?? 0)))
-            .padding(.trailing, max(0, (size.width - Self.addButtonSize) / 2))
+            .padding(.leading, room.leading + max(0, (size.width - slideWidth) / 2 - (cards.first?.inset(slideWidth: slideWidth) ?? 0)))
+            .padding(.trailing, room.trailing + max(0, (size.width - Self.addButtonSize) / 2))
             .padding(.bottom, SelectionBar.reservedHeight)
             .frame(maxHeight: .infinity)
             .contentShape(.rect)
         }
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .coordinateSpace(StripMiddle.space)
         .modifier(StripScrolling(
             position: $position,
             scroll: $scroll,

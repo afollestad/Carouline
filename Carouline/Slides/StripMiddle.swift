@@ -8,6 +8,12 @@ import SwiftUI
 /// Where a view on a panorama sits to stay under the middle of the strip, which a panorama wider
 /// than the screen would otherwise leave off screen at its own middle.
 nonisolated enum StripMiddle {
+    /// The strip inside the safe area, whose middle the slides rest in. Its scroll view reaches
+    /// the screen's sides, so its middle is off this one beside iPhone Duo's column of bar buttons.
+    static var space: NamedCoordinateSpace {
+        .named("SlideStrip")
+    }
+
     /// How far either way from its middle a view on a card `span` slides and `cardWidth` points
     /// wide moves: to the middles of its first and last slides, where the strip rests at its ends.
     static func reach(span: Int, cardWidth: CGFloat) -> CGFloat {
@@ -67,7 +73,7 @@ private struct ReportsPanoramaFront: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: Int?.self) { [span] proxy in
-                guard span > 1, let visible = proxy.bounds(of: .scrollView) else {
+                guard span > 1, let visible = proxy.bounds(of: StripMiddle.space) else {
                     return nil
                 }
                 return StripMiddle.slideIndex(at: visible.midX, across: proxy.size.width, span: span)
@@ -101,7 +107,7 @@ private struct ReportsZoomAnchor: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGFloat?.self) { [reach] proxy in
-                guard reach > 0, let visible = proxy.bounds(of: .scrollView) else {
+                guard reach > 0, let visible = proxy.bounds(of: StripMiddle.space) else {
                     return nil
                 }
                 return proxy.size.width / 2 + StripMiddle.shift(toward: visible.midX, across: proxy.size.width, reach: reach)
@@ -145,7 +151,7 @@ private struct FollowsStripMiddle: ViewModifier {
             .onGeometryChange(for: CGFloat.self, of: \.size.width) { containerWidth = $0 }
             // Measured on the frame, which the offset inside it doesn't move.
             .onGeometryChange(for: CGFloat.self) { [reach] proxy in
-                guard reach > 0, let visible = proxy.bounds(of: .scrollView) else {
+                guard reach > 0, let visible = proxy.bounds(of: StripMiddle.space) else {
                     return 0
                 }
                 return StripMiddle.shift(toward: visible.midX, across: proxy.size.width, reach: reach)
