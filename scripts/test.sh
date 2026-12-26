@@ -7,6 +7,8 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
 
+# shellcheck source=lib/logs.sh
+source "$repo_root/scripts/lib/logs.sh"
 # shellcheck source=lib/simulators.sh
 source "$repo_root/scripts/lib/simulators.sh"
 # shellcheck source=lib/testing.sh
@@ -14,18 +16,6 @@ source "$repo_root/scripts/lib/testing.sh"
 prepare_snapshot_artifacts
 
 simulator_name=${SIMULATOR:-$snapshot_phone_device}
-
-raw_log=$(mktemp -t carouline-test.XXXXXX)
-trap 'rm -f "$raw_log"' EXIT
-
-# Keeps the raw log alongside the xcsift summary, since only the raw log names each test's outcome.
-run_and_format() {
-  if command -v xcsift >/dev/null 2>&1; then
-    "$@" 2>&1 | tee "$raw_log" | xcsift -f toon -w
-  else
-    "$@" 2>&1 | tee "$raw_log"
-  fi
-}
 
 if [ "$#" -eq 0 ]; then
   set -- CaroulineTests
@@ -84,17 +74,17 @@ run_tests() {
   local udid=$2
   shift 2
   echo "Testing on $device..."
-  local bundle
-  bundle=$(fresh_result_bundle "test-$device")
+  local run="test-$device"
+  clear_results "$run"
   local started
   started=$(date +%s)
   local status=0
-  run_and_format xcodebuild \
+  run_logged "$run" xcodebuild \
     -project Carouline.xcodeproj \
     -scheme Carouline \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/xcode \
-    -resultBundlePath "$bundle" \
+    -resultBundlePath "$(results_path "$run")" \
     -testLanguage en \
     -testRegion US \
     -parallel-testing-enabled NO \
@@ -103,9 +93,10 @@ run_tests() {
     test || status=$?
   warn_about_springboard_crashes "$device" "$udid" "$started"
   if [ "$status" -ne 0 ]; then
+    print_failure "$run"
     exit "$status"
   fi
-  require_every_test_ran "$raw_log" "$bundle" "$@"
+  require_every_test_ran "$run" "$@"
 }
 
 # macOS ships bash 3.2, where `set -u` treats an empty array as unbound, so expand it only when set.

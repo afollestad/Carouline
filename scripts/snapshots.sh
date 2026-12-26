@@ -47,6 +47,8 @@ case "$mode" in
     ;;
 esac
 
+# shellcheck source=lib/logs.sh
+source "$repo_root/scripts/lib/logs.sh"
 # shellcheck source=lib/simulators.sh
 source "$repo_root/scripts/lib/simulators.sh"
 # shellcheck source=lib/testing.sh
@@ -86,39 +88,25 @@ fi
 
 prepare_snapshot_artifacts
 
-raw_log=$(mktemp -t carouline-snapshots.XXXXXX)
-trap 'rm -f "$raw_log"' EXIT
-
-# Keeps the raw log alongside the xcsift summary, since only the raw log names each test's
-# outcome. Returns xcodebuild's status without touching `set -e`, which `record` turns off.
-run_and_format() {
-  local status=0
-  if [ "$use_xcsift" = true ] && command -v xcsift >/dev/null 2>&1; then
-    "$@" 2>&1 | tee "$raw_log" | xcsift -f toon -w || status=${PIPESTATUS[0]}
-  else
-    "$@" 2>&1 | tee "$raw_log" || status=${PIPESTATUS[0]}
-  fi
-  return "$status"
-}
-
-# Runs the `-only-testing` flags after simulator `$2`, of device `$1`, on it, leaving the results in
-# bundle `$3`. Text formats with the process locale, so tests launch in the one the baselines use.
-# Parallel testing boots slow simulator clones, and failure diagnostics take a sysdiagnose that
-# stalls every failing run for about ten minutes.
+# Runs the `-only-testing` flags after simulator `$3`, of device `$2`, on it, as the run called `$1`.
+# Text formats with the process locale, so tests launch in the one the baselines use. Parallel
+# testing boots slow simulator clones, and failure diagnostics take a sysdiagnose that stalls every
+# failing run for about ten minutes.
 run_snapshot_tests() {
-  local device=$1
-  local udid=$2
-  local bundle=$3
+  local run=$1
+  local device=$2
+  local udid=$3
   shift 3
+  clear_results "$run"
   local started
   started=$(date +%s)
   local status=0
-  run_and_format xcodebuild \
+  run_logged "$run" xcodebuild \
     -project Carouline.xcodeproj \
     -scheme Carouline \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath .build/xcode \
-    -resultBundlePath "$bundle" \
+    -resultBundlePath "$(results_path "$run")" \
     -testLanguage en \
     -testRegion US \
     -parallel-testing-enabled NO \
@@ -129,34 +117,43 @@ run_snapshot_tests() {
   return "$status"
 }
 
-# A test that fails before it records, as when the simulator draws nothing, keeps its old baseline,
-# which the verify pass can accept, since a small change stays within its precision.
+# Checks the record run on device `$1`. A test that fails before it records, as when the simulator
+# draws nothing, keeps its old baseline, which the verify pass can accept, since a small change stays
+# within its precision.
 require_every_snapshot_recorded() {
-  local started recorded
+  local raw_log started recorded
+  raw_log=$(log_path "record-$1")
   started=$(grep -cE "^[^ ]+ Test [^ ]+\(\) started\." "$raw_log" || true)
   recorded=$(grep -c "Automatically recorded snapshot" "$raw_log" || true)
   if [ "$started" -eq 0 ]; then
-    echo "error: recording stopped, since no tests ran on $1. See any failures above, and check the test identifiers." >&2
+    echo "error: recording stopped, since no tests ran on $1. See any failures above, and check the test identifiers. Full log: $raw_log" >&2
     exit 1
   fi
   if [ "$recorded" -lt "$started" ]; then
-    echo "error: recording stopped, since only $recorded of $started snapshots on $1 were recorded. See the failures above, then run the same command again." >&2
+    echo "error: recording stopped, since only $recorded of $started snapshots on $1 were recorded. See the failures above, then run the same command again. Full log: $raw_log" >&2
     exit 1
   fi
 }
 
+# Checks the flags after simulator `$2`, of device `$1`, against the baselines.
+verify_on() {
+  local run="verify-$1"
+  local status=0
+  run_snapshot_tests "$run" "$@" || status=$?
+  if [ "$status" -ne 0 ]; then
+    print_failure "$run"
+    exit "$status"
+  fi
+  require_every_test_ran "$run" "${@:3}"
+}
+
 run_verify() {
   export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=missing
-  local bundle
   if [ "${#phone_tests[@]}" -gt 0 ]; then
-    bundle=$(fresh_result_bundle "verify-$snapshot_phone_device")
-    run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "$bundle" "${phone_tests[@]}"
-    require_every_test_ran "$raw_log" "$bundle" "${phone_tests[@]}"
+    verify_on "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}"
   fi
   if [ "${#wide_tests[@]}" -gt 0 ]; then
-    bundle=$(fresh_result_bundle "verify-$snapshot_wide_device")
-    run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "$bundle" "${wide_tests[@]}"
-    require_every_test_ran "$raw_log" "$bundle" "${wide_tests[@]}"
+    verify_on "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}"
   fi
 }
 
@@ -174,13 +171,11 @@ export TEST_RUNNER_SNAPSHOT_TESTING_RECORD=all
 set +e
 record_status=0
 if [ "${#phone_tests[@]}" -gt 0 ]; then
-  run_snapshot_tests "$snapshot_phone_device" "$phone_udid" "$(fresh_result_bundle "record-$snapshot_phone_device")" "${phone_tests[@]}" ||
-    record_status=$?
+  run_snapshot_tests "record-$snapshot_phone_device" "$snapshot_phone_device" "$phone_udid" "${phone_tests[@]}" || record_status=$?
   require_every_snapshot_recorded "$snapshot_phone_device"
 fi
 if [ "${#wide_tests[@]}" -gt 0 ]; then
-  run_snapshot_tests "$snapshot_wide_device" "$wide_udid" "$(fresh_result_bundle "record-$snapshot_wide_device")" "${wide_tests[@]}" ||
-    record_status=$?
+  run_snapshot_tests "record-$snapshot_wide_device" "$snapshot_wide_device" "$wide_udid" "${wide_tests[@]}" || record_status=$?
   require_every_snapshot_recorded "$snapshot_wide_device"
 fi
 set -e

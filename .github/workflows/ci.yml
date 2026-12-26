@@ -67,6 +67,7 @@ jobs:
         with:
           name: xcode-test-logs
           path: |
+            .build/logs
             .build/test-results
             .build/snapshot-failures
           if-no-files-found: ignore

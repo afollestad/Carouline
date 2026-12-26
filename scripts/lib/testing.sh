@@ -86,23 +86,26 @@ warn_about_springboard_crashes() {
   fi
 }
 
-# Prints the path for the result bundle of the run called `$1`, clearing the last one's, since
-# xcodebuild refuses a path that exists.
-fresh_result_bundle() {
-  local bundle="$PWD/.build/test-results/$1.xcresult"
-  rm -rf "$bundle"
-  mkdir -p "${bundle%/*}"
-  echo "$bundle"
+# Prints the path of the result bundle of the run called `$1`.
+results_path() {
+  echo "$PWD/.build/test-results/$1.xcresult"
+}
+
+# Clears the last results of the run called `$1`, since xcodebuild refuses a path that exists.
+clear_results() {
+  rm -rf "$(results_path "$1")"
+  mkdir -p "$PWD/.build/test-results"
 }
 
 # xcodebuild exits 0 when an identifier matches nothing or a test is skipped, which would
-# read as a pass. Checks raw log `$1` for Swift Testing's own lines on skipped tests, which
-# xcodebuild prints with parallel testing off, and result bundle `$2` for each `-only-testing:`
-# flag after them, whatever else ran beside it.
+# read as a pass. Checks the run called `$1`: its log for Swift Testing's own lines on skipped
+# tests, which xcodebuild prints with parallel testing off, and its results for each
+# `-only-testing:` flag after `$1`, whatever else ran beside it. Needs logs.sh.
 require_every_test_ran() {
-  local raw_log=$1
-  local bundle=$2
-  shift 2
+  local raw_log bundle
+  raw_log=$(log_path "$1")
+  bundle=$(results_path "$1")
+  shift
   if grep -Eq "^➜ Test .+ skipped" "$raw_log"; then
     echo "error: some tests were skipped:" >&2
     grep -E "^➜ Test .+ skipped" "$raw_log" >&2
