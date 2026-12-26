@@ -7,6 +7,7 @@ import CoreGraphics
 import Foundation
 import Testing
 import UIKit
+import UniformTypeIdentifiers
 @testable import Carouline
 
 struct ImageImporterTests {
@@ -226,6 +227,36 @@ struct ImageImporterTests {
 
         #expect(made.size == CGSize(width: 2160, height: 1620))
         #expect(made.format == .jpeg)
+    }
+
+    /// An HDR photo's copy is in an ordinary color space, and a wide-gamut photo's stays wide.
+    @Test(arguments: [
+        (CGColorSpace.itur_2100_PQ, false),
+        (CGColorSpace.itur_2100_HLG, false),
+        (CGColorSpace.displayP3, true)
+    ])
+    func copiesAPhotoIntoAnSDRColorSpace(name: CFString, isKept: Bool) async throws {
+        let source = try file("photo.png")
+        let space = try #require(CGColorSpace(name: name))
+        let context = try #require(CGContext(
+            data: nil,
+            width: 200,
+            height: 100,
+            bitsPerComponent: 16,
+            bytesPerRow: 0,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+        ))
+        context.setFillColor(CGColor(srgbRed: 0.8, green: 0.4, blue: 0.2, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        try TestImages.write(try #require(context.makeImage()), as: .png, to: source)
+        let copy = try file("copy.jpg")
+
+        _ = try await ImageImporter.makeCopy(of: .file(source), at: copy, limit: cell)
+
+        let copied = try #require(TestImages.decode(copy)?.colorSpace)
+        #expect(!CGColorSpaceUsesITUR_2100TF(copied))
+        #expect((copied.name == name) == isKept)
     }
 
     @Test func refusesAFileThatIsntAnImage() async throws {

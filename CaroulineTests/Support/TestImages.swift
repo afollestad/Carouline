@@ -37,8 +37,12 @@ enum TestImages {
         context.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
         let clearWidth = isOpaque ? 0 : width / 2
         context.fill(CGRect(x: clearWidth, y: 0, width: width - clearWidth, height: height))
-        let image = try #require(context.makeImage())
-        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil))
+        try write(try #require(context.makeImage()), as: .png, to: url)
+    }
+
+    /// `image` at `url`, with its own color space.
+    static func write(_ image: CGImage, as type: UTType, to url: URL) throws {
+        let destination = try #require(CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(destination, image, nil)
         #expect(CGImageDestinationFinalize(destination))
     }

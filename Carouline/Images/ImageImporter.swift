@@ -181,6 +181,9 @@ nonisolated enum ImageImporter {
             // Bakes the EXIF orientation into the pixels, so the copy needs none.
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
+            // A copy left in an HDR color space changes brightness when it's blurred, since Core
+            // Graphics and Core Image convert one differently.
+            kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
             kCGImageSourceThumbnailMaxPixelSize: longestSide(width, height)
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary) else {
