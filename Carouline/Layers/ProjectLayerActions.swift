@@ -17,6 +17,8 @@ struct ProjectLayerActions {
     let dynamicTypeSize: DynamicTypeSize
     /// Selects a layer, or none, as the screen does, saving what was selected.
     let select: (LayerAddress?) -> Void
+    /// Brings a slide to the middle of the strip, as its sheet opens over the others.
+    let bringForward: (UUID) -> Void
     /// The photo selected to frame, which a picture's import mustn't take the selection from.
     let photoSelection: () -> CellAddress?
     /// Where missing pictures are restored from.
@@ -47,9 +49,11 @@ struct ProjectLayerActions {
                 }
                 open(address.slideID, at: [.editor(for: layer)])
             },
-            openSheet: open,
+            openSheet: { slideID, path in open(slideID, at: path) },
             addLayer: { slideID, kind in
-                open(slideID, at: [])
+                // New text goes on the slide of a panorama that's in the middle as the sheet opens,
+                // and selecting it brings its slide forward.
+                open(slideID, at: [], isBroughtForward: kind != .text)
                 session.addsOnOpening = kind
             },
             importImage: { slideID, assetIdentifier, source in
@@ -85,11 +89,14 @@ struct ProjectLayerActions {
     }
 
     /// Opens slide `slideID`'s layers sheet at `path`, past its list.
-    private func open(_ slideID: UUID, at path: [LayersPage]) {
+    private func open(_ slideID: UUID, at path: [LayersPage], isBroughtForward: Bool = true) {
         // Clears an add asked for by a sheet that something else opened in place of.
         session.addsOnOpening = nil
         session.sheetPath = path
         presenter.present(.layers(slideID))
+        if isBroughtForward {
+            bringForward(slideID)
+        }
     }
 
     /// Copies the picture `source` produces onto slide `slideID` as a new layer, on a panorama's

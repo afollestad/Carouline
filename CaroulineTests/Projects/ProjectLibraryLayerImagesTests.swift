@@ -344,6 +344,7 @@ struct ProjectLibraryLayerImagesTests {
             showsPopovers: false,
             dynamicTypeSize: .large,
             select: { session.selection = $0 },
+            bringForward: { _ in },
             photoSelection: { nil },
             photoLibrary: MockPhotoLibrary(),
             restoresQuietly: { _ in true }

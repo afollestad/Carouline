@@ -325,7 +325,7 @@ struct SlideStrip: View {
     }
 
     /// Whether the strip scrolls along the slide whose layers are open: a panorama under a sheet,
-    /// rather than beside a popover, which moving the slide would close.
+    /// rather than beside a popover, which a touch on the strip closes.
     private var scrollsAlongLayersSlide: Bool {
         sitsUnderSheet && (project.slides.first { $0.id == layersSlideID }?.span ?? 1) > 1
     }

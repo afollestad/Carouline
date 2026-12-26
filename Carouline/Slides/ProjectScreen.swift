@@ -434,6 +434,7 @@ struct ProjectScreen: View {
             showsPopovers: !presenting.presentsAsSheets,
             dynamicTypeSize: dynamicTypeSize,
             select: selectLayer,
+            bringForward: bringForward,
             photoSelection: { session.selection },
             photoLibrary: photoLibrary,
             restoresQuietly: { quietRestores.insert($0).inserted }

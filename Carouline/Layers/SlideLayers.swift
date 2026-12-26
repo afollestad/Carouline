@@ -253,8 +253,7 @@ private struct PlacedLayer: View {
     private func menu(_ actions: LayerActions) -> some View {
         let address = slide.address(of: layer)
         Button("Edit…", systemImage: "pencil") {
-            // Selected too, as a row's tap does, so its slide comes to the middle and its
-            // outline shows what the editor edits.
+            // Selected too, as a row's tap does, so its outline shows what the editor edits.
             actions.select(address)
             actions.edit(address)
         }

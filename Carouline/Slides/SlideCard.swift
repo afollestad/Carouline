@@ -312,7 +312,7 @@ struct SlideCard: View {
             .buttonStyle(.glass)
         }
         // Not while the slide's layers sheet is open: the delete confirmation can't show while it's
-        // up, and moving or resizing the slide would close an iPad's popover, which this card
+        // up, and reordering or resizing the slide would close an iPad's popover, which this card
         // presents. Nor the layout, which the sheet would have to close for.
         .disabled(layerActions.isShowingSheet(slide.id).wrappedValue)
         .frame(height: Self.captionHeight)

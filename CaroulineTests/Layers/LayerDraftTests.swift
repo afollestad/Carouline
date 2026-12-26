@@ -35,7 +35,11 @@ struct LayerDraftTests {
         Layer(content: .text(TextLayer(text: string)))
     }
 
-    private func actions(session: LayerSession, presenter: Binding<PresentationQueue<ProjectPresentation>>? = nil) -> LayerActions {
+    private func actions(
+        session: LayerSession,
+        presenter: Binding<PresentationQueue<ProjectPresentation>>? = nil,
+        bringForward: @escaping (UUID) -> Void = { _ in }
+    ) -> LayerActions {
         ProjectLayerActions(
             library: library,
             projectID: projectID,
@@ -44,6 +48,7 @@ struct LayerDraftTests {
             showsPopovers: false,
             dynamicTypeSize: .large,
             select: { session.selection = $0 },
+            bringForward: bringForward,
             photoSelection: { nil },
             photoLibrary: MockPhotoLibrary(),
             restoresQuietly: { _ in true }
@@ -219,6 +224,23 @@ struct LayerDraftTests {
         actions.edit(address(layer))
         #expect(session.sheetPath == [.text(layer.id)])
         #expect(presenter.current == .layers(slideID))
+    }
+
+    /// The sheet leaves only its own slide taking taps, so one out of view would leave the user
+    /// editing what they can't see. New text is placed by the slide in the middle first.
+    @Test func bringsTheSlideItOpensOnForwardExceptForNewText() {
+        let layer = text("Day one")
+        library.saveLayer(layer, in: slideID, of: projectID)
+        var broughtForward: [UUID] = []
+        let actions = actions(session: LayerSession()) { broughtForward.append($0) }
+
+        actions.edit(address(layer))
+        #expect(broughtForward == [slideID])
+        actions.openSheet(slideID, [])
+        actions.addLayer(slideID, .image)
+        #expect(broughtForward == [slideID, slideID, slideID])
+        actions.addLayer(slideID, .text)
+        #expect(broughtForward.count == 3)
     }
 
     /// New text has no place in the stack until it's saved, so moving it saves it first.
