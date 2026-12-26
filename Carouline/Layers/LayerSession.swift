@@ -267,6 +267,39 @@ final class LayerSession {
         livePlacement = nil
     }
 
+    /// Moves what isn't saved yet as `slides`' panoramas change width from `old`'s, as when a photo
+    /// lands in one: a new layer's draft, and the selected layer's placement and gesture, each as
+    /// its slide's own layers move, or saving would put the layer back where it was.
+    func follow(_ slides: [Slide], from old: [Slide], slideSize: CGSize) {
+        guard let slideID = draftSlideID ?? selection?.slideID,
+              var before = old.first(where: { $0.id == slideID }),
+              var after = slides.first(where: { $0.id == slideID }),
+              before.span != after.span else {
+            return
+        }
+        var selected = before.layers.first { $0.id == selection?.layerID }
+        func moved(_ layer: Layer) -> Layer {
+            before.layers = [layer]
+            after.keepLayers(from: before, slideSize: slideSize)
+            return after.layers[0]
+        }
+        if isDraftNew, let draft {
+            if draft.id == selection?.layerID {
+                selected = draft
+            }
+            self.draft = moved(draft)
+        }
+        guard var selected else {
+            return
+        }
+        // From where it is now, since the saved one can be held back by an edge this one is far from.
+        selected.placement = livePlacement ?? selected.placement
+        let shift = moved(selected).placement.centerX - selected.placement.centerX
+        livePlacement?.centerX += shift
+        gestureStart?.centerX += shift
+        snap.guideX? += shift
+    }
+
     /// Ends the gesture, returning the placement it left for saving, unless another layer was
     /// selected while it ran.
     func endMoving() -> LayerPlacement? {

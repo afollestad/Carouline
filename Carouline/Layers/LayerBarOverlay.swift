@@ -35,23 +35,28 @@ struct LayerBarOverlay: ViewModifier {
                     session.selection = nil
                 }
             }
+            .onChange(of: project.slides) { old, new in
+                session.follow(new, from: old, slideSize: project.aspectRatio.exportSize)
+            }
             // A move, resize or turn of the layer the hint showed over, saved as it ends, finishes
-            // the hint. Another layer selected, or none, isn't a move.
+            // the hint. Another layer selected, or none, isn't a move, nor is its panorama changing
+            // width under it.
             .onChange(of: selectedPlacement) { old, new in
-                if let old, let new, old.layerID == new.layerID, old != new, tour?.visit.hasShownMoveTip == true {
+                if let old, let new, old.layerID == new.layerID, old.span == new.span, tour?.visit.hasShownMoveTip == true {
                     tour?.finish(.moveLayer)
                 }
             }
     }
 
-    /// The selected layer's placement as saved, with its ID.
+    /// The selected layer's placement as saved, with its ID and its slide's span.
     private struct SelectedPlacement: Equatable {
         let layerID: UUID
+        let span: Int
         let placement: LayerPlacement
     }
 
     private var selectedPlacement: SelectedPlacement? {
-        selectedLayer.map { SelectedPlacement(layerID: $0.layer.id, placement: $0.layer.placement) }
+        selectedLayer.map { SelectedPlacement(layerID: $0.layer.id, span: $0.span, placement: $0.layer.placement) }
     }
 
     @ViewBuilder
@@ -119,6 +124,7 @@ struct LayerBarOverlay: ViewModifier {
         let layer: Layer
         let index: Int
         let count: Int
+        let span: Int
     }
 
     private var selectedLayer: SelectedLayer? {
@@ -127,11 +133,11 @@ struct LayerBarOverlay: ViewModifier {
             return nil
         }
         if let index = slide.layers.firstIndex(where: { $0.id == selection.layerID }) {
-            return SelectedLayer(layer: slide.layers[index], index: index, count: slide.layers.count)
+            return SelectedLayer(layer: slide.layers[index], index: index, count: slide.layers.count, span: slide.span)
         }
         guard session.isDraftNew, let draft = session.draftLayer(selection.layerID) else {
             return nil
         }
-        return SelectedLayer(layer: draft, index: slide.layers.count, count: slide.layers.count + 1)
+        return SelectedLayer(layer: draft, index: slide.layers.count, count: slide.layers.count + 1, span: slide.span)
     }
 }

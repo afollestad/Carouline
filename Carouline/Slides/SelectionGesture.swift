@@ -10,10 +10,19 @@ import SwiftUI
 struct SlideFrame {
     let frame: CGRect
     let size: CGSize
+    /// How many slides wide it was then.
+    let span: Int
 
-    /// `slide` here as layers measure it, with how many of its points a point on screen covers.
+    /// `slide` here as layers measure it, with how many of its points a point on screen covers. As
+    /// wide as it is now, since a photo landing in a panorama can widen it while a gesture keeps
+    /// the frame it began on.
     func canvas(of slide: Slide) -> LayerCanvas {
-        LayerCanvas(size: size, span: slide.span, screenPoint: size.width / frame.width)
+        let slideWidth = size.width / CGFloat(span)
+        return LayerCanvas(
+            size: CGSize(width: slideWidth * CGFloat(slide.span), height: size.height),
+            span: slide.span,
+            screenPoint: size.width / frame.width
+        )
     }
 
     /// `point`, in the space the frame was measured in, in the slide's own coordinates.
@@ -49,6 +58,11 @@ final class SelectionGestureTracker {
     var touches = SelectionTouches()
     var target: SelectionTarget?
     var frame: SlideFrame?
+    /// The project's slides as they are now, as when a photo lands during the gesture. The
+    /// recognizer goes on calling the view it began with, whose own are from then.
+    var slides: [Slide] = []
+    /// The view's `scrollAlong`, likewise, which stops where those slides do.
+    var scrollAlong: (_ slideID: UUID, _ distance: CGFloat) -> CGFloat = { _, _ in 0 }
     /// Whether the next update starts a gesture, rather than carrying one on.
     var needsBegin = true
     /// The fingers' segment the photo was last framed in, so it frames afresh from the crop it's
@@ -150,6 +164,10 @@ struct SelectionGesture: ViewModifier {
                     end()
                 }
             }
+            .onChange(of: project.slides, initial: true) { _, slides in
+                tracker.slides = slides
+                tracker.scrollAlong = scrollAlong
+            }
             .onChange(of: isStripScrolling) { _, isScrolling in
                 if isScrolling, !tracker.touches.isEmpty {
                     tracker.scrolledStrip = true
@@ -192,6 +210,8 @@ struct SelectionGesture: ViewModifier {
         if isNew {
             // A gesture that never ended may have left one.
             finish()
+            // Since the strip can have changed size with its slides the same.
+            tracker.scrollAlong = scrollAlong
             if isStripScrolling {
                 // A finger landing on the coasting strip only stops it, as on any scroll view;
                 // holding the strip there would leave it between two slides.
@@ -219,7 +239,7 @@ struct SelectionGesture: ViewModifier {
         var velocity: CGFloat = 0
         if case .layer(let address) = tracker.target, holdsStrip, !tracker.scrolledStrip,
            let location = tracker.touches.location,
-           (project.slides.first { $0.id == address.slideID }?.span ?? 1) > 1 {
+           (tracker.slides.first { $0.id == address.slideID }?.span ?? 1) > 1 {
             velocity = EdgeScroll.velocity(at: location.x, across: stripWidth)
         }
         tracker.edgeVelocity = velocity
@@ -237,7 +257,7 @@ struct SelectionGesture: ViewModifier {
             tracker.edgeTicker.stop()
             return
         }
-        let scrolled = scrollAlong(address.slideID, tracker.edgeVelocity * seconds)
+        let scrolled = tracker.scrollAlong(address.slideID, tracker.edgeVelocity * seconds)
         if scrolled != 0 {
             tracker.edgeScrolled += scrolled
             update()
@@ -264,7 +284,7 @@ struct SelectionGesture: ViewModifier {
         guard let target = currentTarget,
               let frame = frames.frames[target.slideID],
               frame.frame.width > 0, frame.size.width > 0,
-              let slide = project.slides.first(where: { $0.id == target.slideID }) else {
+              let slide = tracker.slides.first(where: { $0.id == target.slideID }) else {
             return false
         }
         let canvas = frame.canvas(of: slide)
@@ -309,7 +329,7 @@ struct SelectionGesture: ViewModifier {
         }
         // Not once something else is selected, which mustn't take on this gesture's totals.
         guard let target = tracker.target, let frame = tracker.frame, target == currentTarget,
-              let slide = project.slides.first(where: { $0.id == target.slideID }) else {
+              let slide = tracker.slides.first(where: { $0.id == target.slideID }) else {
             return
         }
         let canvas = frame.canvas(of: slide)
@@ -417,7 +437,7 @@ struct SelectionGesture: ViewModifier {
     }
 
     private func photo(at address: CellAddress) -> PlacedImage? {
-        guard let slide = project.slides.first(where: { $0.id == address.slideID }),
+        guard let slide = tracker.slides.first(where: { $0.id == address.slideID }),
               slide.cells.indices.contains(address.index) else {
             return nil
         }

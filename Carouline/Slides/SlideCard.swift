@@ -131,13 +131,18 @@ struct SlideCard: View {
             .onGeometryChange(for: CGRect?.self) { proxy in
                 holdsSelection ? proxy.frame(in: .named(SelectionGesture.space)) : nil
             } action: { frame in
-                frames?.frames[slide.id] = frame.map { SlideFrame(frame: $0, size: size) }
+                frames?.frames[slide.id] = frame.map { SlideFrame(frame: $0, size: size, span: slide.span) }
             }
             .onGeometryChange(for: CGRect?.self) { proxy in
                 isCarriedOver ? proxy.frame(in: .global) : nil
             } action: { frame in
                 let card = frame.map {
-                    TrayPress.Card(frame: SlideFrame(frame: $0, size: size), slide: slide, projectID: projectID, importing: importingIndexes)
+                    TrayPress.Card(
+                        frame: SlideFrame(frame: $0, size: size, span: slide.span),
+                        slide: slide,
+                        projectID: projectID,
+                        importing: importingIndexes
+                    )
                 }
                 trayPress?.setCard(card, for: slide.id)
             }

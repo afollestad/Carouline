@@ -271,7 +271,7 @@ struct TrayPressTests {
     /// The slide's card, 300 by 400 at full size, from 50, 100.
     private func card(importing: Set<Int> = []) -> TrayPress.Card {
         TrayPress.Card(
-            frame: SlideFrame(frame: CGRect(x: 50, y: 100, width: 300, height: 400), size: CGSize(width: 300, height: 400)),
+            frame: SlideFrame(frame: CGRect(x: 50, y: 100, width: 300, height: 400), size: CGSize(width: 300, height: 400), span: 1),
             slide: slide,
             projectID: projectID,
             importing: importing
