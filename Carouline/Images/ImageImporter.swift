@@ -31,6 +31,8 @@ nonisolated enum ImageImporter {
     /// About 96 MB decoded, the most of a photo any copy keeps, so one nearer square isn't kept
     /// whole for a panorama or a wide export.
     static let maximumPixels = 24_000_000.0
+    /// The most pixels a JPEG's side can have.
+    private static let maximumJPEGSide = 65_535
 
     /// The most of a photo a copy keeps.
     struct CopyLimit: Hashable, Sendable {
@@ -46,7 +48,9 @@ nonisolated enum ImageImporter {
         /// when the photo is too wide for a cell's usual copy to fill a panorama of these slides,
         /// so it stays sharp if the slide becomes one; any other cell's keeps
         /// `maximumPixelSize`. Both grow with slides wider than a preset's, a cell's within
-        /// `maximumPixels` too, except for a photo of unknown size.
+        /// `maximumPixels` too, except for a photo of unknown size. A photo so tall that its copy
+        /// would be narrower than a slide, as a full-page screenshot is, keeps up to
+        /// `maximumPixels` whichever it fills.
         func longestSide(width: Int, height: Int) -> Int {
             let scale = ImageImporter.scale(forSlideWidth: slideWidth)
             let cellSide = Int(Double(maximumPixelSize) * scale)
@@ -58,10 +62,9 @@ nonisolated enum ImageImporter {
             let budget = budgetedSide(width: width, height: height)
             let side = min(cellSide, budget)
             let isWide = width * slideHeight > height * side
-            guard isPanorama || isWide else {
-                return side
-            }
-            return min(panoramaSide, budget)
+            let usual = isPanorama || isWide ? min(panoramaSide, budget) : side
+            let isNarrow = width * usual < slideWidth * height
+            return isNarrow ? min(budget, maximumJPEGSide) : usual
         }
     }
 

@@ -53,14 +53,26 @@ struct ImageImporterTests {
         #expect(size == CGSize(width: 6000, height: 1500))
     }
 
-    /// Stored wide but tagged to turn, the photo stands tall, which a cell's copy needs no more of.
+    /// Stored wide but tagged to turn, the photo stands tall, and its copy keeps enough to be as
+    /// wide as a slide.
     @Test func judgesAPhotosWidthUpright() async throws {
         let source = try file("turned.jpg")
         try TestImages.writeJPEG(width: 6000, height: 1500, orientation: 6, to: source)
 
         let size = try await ImageImporter.makeCopy(of: .file(source), at: try file("copy.jpg"), limit: cell).size
 
-        #expect(size == CGSize(width: 768, height: 3072))
+        #expect(size == CGSize(width: 1500, height: 6000))
+    }
+
+    /// A full-page screenshot stays as wide as it can be, though a JPEG's side has a limit too.
+    @Test(arguments: [(1179, 9000, 1179, 9000), (30, 70000, 28, 65535)])
+    func keepsATallPhotosWidth(width: Int, height: Int, copyWidth: Int, copyHeight: Int) async throws {
+        let source = try file("tall.png")
+        try TestImages.writePNG(width: width, height: height, isOpaque: true, to: source)
+
+        let size = try await ImageImporter.makeCopy(of: .file(source), at: try file("copy.jpg"), limit: cell).size
+
+        #expect(size == CGSize(width: copyWidth, height: copyHeight))
     }
 
     @Test func limitsACopyByThePanoramaItCouldFill() {
@@ -69,9 +81,13 @@ struct ImageImporterTests {
         // About 24 megapixels, 5796 by 4140, for a photo nearer square.
         #expect(panorama.longestSide(width: 7000, height: 5000) == 5796)
         #expect(panorama.longestSide(width: 0, height: 0) == 10800)
-        // A cell keeps more only of a photo too wide for its usual copy to fill a panorama.
+        // A cell keeps more only of a photo too wide for its usual copy to fill a panorama, or too
+        // tall for it to be as wide as a slide.
         #expect(cell.longestSide(width: 7000, height: 5000) == ImageImporter.maximumPixelSize)
-        #expect(cell.longestSide(width: 2000, height: 8000) == ImageImporter.maximumPixelSize)
+        #expect(cell.longestSide(width: 2000, height: 5000) == ImageImporter.maximumPixelSize)
+        #expect(cell.longestSide(width: 2000, height: 8000) == 9797)
+        #expect(panorama.longestSide(width: 1000, height: 20000) == 21908)
+        #expect(cell.longestSide(width: 10, height: 100000) == 65535)
         #expect(cell.longestSide(width: 8000, height: 2000) == 9797)
         #expect(cell.longestSide(width: 0, height: 0) == ImageImporter.maximumPixelSize)
         // Landscape slides are short enough for the usual copy to fill a panorama of them.
