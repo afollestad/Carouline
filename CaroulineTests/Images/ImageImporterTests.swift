@@ -176,6 +176,31 @@ struct ImageImporterTests {
         #expect(TestImages.decode(copy) != nil)
     }
 
+    /// At several sizes, since only some of them read an opaque 16-bit picture's last pixel wrong
+    /// from its alpha alone.
+    @Test(arguments: [(3, 3), (64, 64), (101, 57), (200, 100)])
+    func findsTransparencyInA16BitPicture(width: Int, height: Int) throws {
+        func picture(clearing clear: CGRect) throws -> CGImage {
+            let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+            let context = try #require(CGContext(
+                data: nil,
+                width: width,
+                height: height,
+                bitsPerComponent: 16,
+                bytesPerRow: 0,
+                space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+            ))
+            context.setFillColor(CGColor(srgbRed: 0.2, green: 0.5, blue: 0.8, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.clear(clear)
+            return try #require(context.makeImage())
+        }
+
+        #expect(!ImageImporter.hasTransparency(try picture(clearing: .null)))
+        #expect(ImageImporter.hasTransparency(try picture(clearing: CGRect(x: 1, y: 1, width: 1, height: 1))))
+    }
+
     @Test func shrinksALayerPictureToTheLargestALayerDraws() async throws {
         let source = try file("large.jpg")
         try TestImages.writeJPEG(width: 4000, height: 3000, to: source)

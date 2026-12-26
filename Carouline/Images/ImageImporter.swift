@@ -131,14 +131,15 @@ nonisolated enum ImageImporter {
         }
         let width = image.width
         let height = image.height
+        // Color too, since an alpha-only context gets a 16-bit image's last pixel wrong.
         guard let context = CGContext(
             data: nil,
             width: width,
             height: height,
             bitsPerComponent: 8,
-            bytesPerRow: width,
-            space: CGColorSpaceCreateDeviceGray(),
-            bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
+            bytesPerRow: 4 * width,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
         ) else {
             return true
         }
@@ -146,8 +147,8 @@ nonisolated enum ImageImporter {
         guard let data = context.data else {
             return true
         }
-        let alphas = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height)
-        return alphas.contains { $0 < .max }
+        let bytes = UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: 4 * width * height)
+        return stride(from: 3, to: bytes.count, by: 4).contains { bytes[$0] < .max }
     }
 
     /// `source` decoded upright, its longer side no more than `longestSide` gives for its upright
