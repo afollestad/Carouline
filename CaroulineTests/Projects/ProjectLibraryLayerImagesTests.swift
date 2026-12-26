@@ -428,4 +428,28 @@ struct ProjectLibraryLayerImagesTests {
         #expect(session.sheetPath.isEmpty)
         #expect(fixture.library.project(fixture.projectID)?.slides.first?.layers.count == 1)
     }
+
+    /// The selected layer's editor, reopened while the picture copied, stays open with its draft.
+    @Test func leavesAnEditorOpenedWhileItCopied() async throws {
+        let fixture = try await makeFixture()
+        let file = try picked()
+        let layer = Layer(content: .text(TextLayer(text: "Day one")))
+        fixture.library.saveLayer(layer, in: fixture.slideID, of: fixture.projectID)
+        let address = LayerAddress(projectID: fixture.projectID, slideID: fixture.slideID, layerID: layer.id)
+        let session = LayerSession(selection: address)
+        var presenter = PresentationQueue<ProjectPresentation>()
+        presenter.present(.layers(fixture.slideID))
+
+        await actions(fixture, session: session, presenter: Binding { presenter } set: { presenter = $0 })
+            .importImage(into: fixture.slideID, assetIdentifier: nil) {
+                session.sheetPath = [.text(layer.id)]
+                session.beginDraft(of: layer, on: fixture.slideID, isNew: false)
+                return .file(file)
+            }
+
+        #expect(session.selection == address)
+        #expect(session.sheetPath == [.text(layer.id)])
+        #expect(session.draftLayerID == layer.id)
+        #expect(fixture.library.project(fixture.projectID)?.slides.first?.layers.count == 2)
+    }
 }

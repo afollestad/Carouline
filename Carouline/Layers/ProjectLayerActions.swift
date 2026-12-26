@@ -94,9 +94,10 @@ struct ProjectLayerActions {
 
     /// Copies the picture `source` produces onto slide `slideID` as a new layer, on a panorama's
     /// slide in the middle of the strip as it lands, then selects it and opens its editor, as long
-    /// as the slide's sheet is still open and nothing else has been selected meanwhile. Otherwise
-    /// it just lands on its slide, leaving the selection, the strip and the sheet as they are. The
-    /// editor opens only from the page it was picked from.
+    /// as the slide's sheet is still open, nothing else has been selected meanwhile and no layer is
+    /// being edited, whose draft would end with its editor. Otherwise it just lands on its slide,
+    /// leaving the selection, the strip and the sheet as they are. The editor opens only from the
+    /// page it was picked from.
     func importImage(into slideID: UUID, assetIdentifier: String?, from source: @escaping @Sendable () async throws -> PhotoSource?) async {
         let selection = session.selection
         let photo = photoSelection()
@@ -111,7 +112,8 @@ struct ProjectLayerActions {
             return
         }
         AccessibilityNotification.Announcement("Picture added").post()
-        guard presenter.current == .layers(slideID), session.selection == selection, photoSelection() == photo else {
+        guard presenter.current == .layers(slideID), session.draftLayerID == nil,
+              session.selection == selection, photoSelection() == photo else {
             return
         }
         select(address)
