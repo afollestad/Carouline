@@ -41,7 +41,8 @@ struct CaroulineApp: App {
         #else
         let store = ProjectStore()
         #endif
-        _library = State(initialValue: ProjectLibrary(store: store, makeSample: { SampleProjects.firstLaunch }))
+        let library = ProjectLibrary(store: store, makeSample: { SampleProjects.firstLaunch }, backgroundTime: .live())
+        _library = State(initialValue: library)
         _imageLoader = State(initialValue: DiskImageLoader(paths: store.paths))
         _presets = State(initialValue: CustomPresets(file: store.paths.customPresets))
         // Immediate, so each of the tour's tips follows the last rather than waiting a day.

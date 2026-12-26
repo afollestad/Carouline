@@ -28,6 +28,11 @@ extension ProjectLibrary {
         guard !fresh.isEmpty else {
             return
         }
+        // Over the whole pick, since those copying at once can all fail before the next begins.
+        backgroundTime.hold()
+        defer {
+            backgroundTime.release()
+        }
         importingTray[projectID, default: 0] += fresh.count
         // Named before any lands, so each finds its place among the others whatever order they finish in.
         let pick = fresh.map { _ in UUID() }

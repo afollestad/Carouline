@@ -61,6 +61,7 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) {
             library.retryFailedWrites()
+            library.backgroundTime.resume()
         }
         // Last, so the sheets and alerts above take them too. The window's, since a popover's own
         // width class is compact, and the strip caps its text size.

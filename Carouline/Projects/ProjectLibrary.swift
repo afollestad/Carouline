@@ -30,6 +30,7 @@ final class ProjectLibrary {
     /// Builds the sample a fresh install's first load adds, which only the app passes, so
     /// previews and tests keep the projects they set up.
     @ObservationIgnored private let makeSample: (@Sendable () -> Project)?
+    @ObservationIgnored let backgroundTime: BackgroundTime
     /// The newest write. Each one waits for the last, so a slow save can't land after, and
     /// overwrite, a newer one, and a file is only deleted once the JSON that dropped it is saved.
     @ObservationIgnored private var lastWrite: Task<Void, Never>?
@@ -48,13 +49,15 @@ final class ProjectLibrary {
         store: any ProjectStoring,
         projects: [Project]? = nil,
         unreadable: [UnreadableProject] = [],
-        makeSample: (@Sendable () -> Project)? = nil
+        makeSample: (@Sendable () -> Project)? = nil,
+        backgroundTime: BackgroundTime = BackgroundTime()
     ) {
         self.store = store
         self.projects = projects ?? []
         self.unreadable = unreadable
         isLoaded = projects != nil
         self.makeSample = makeSample
+        self.backgroundTime = backgroundTime
         // From the parameters, since `isLoaded` can't be read until every property is set.
         if projects == nil {
             let count = store.storedProjectCount
@@ -148,10 +151,7 @@ final class ProjectLibrary {
     /// Runs `operation` once every write before it has finished. One that saves or deletes a
     /// project gives its ID, so a failure is tried again after the next write that succeeds.
     func write(_ projectID: UUID? = nil, _ operation: @escaping @Sendable (any ProjectStoring) async throws -> Void) {
-        let previous = lastWrite
-        let store = store
-        lastWrite = Task {
-            await previous?.value
+        afterLastWrite { [self] in
             do {
                 try await operation(store)
             } catch {
@@ -171,10 +171,18 @@ final class ProjectLibrary {
     /// Tries again the saves and deletes that failed, once every write so far has finished, as when
     /// the app comes back from making room on a full phone.
     func retryFailedWrites() {
-        let previous = lastWrite
-        lastWrite = Task {
-            await previous?.value
+        afterLastWrite { [self] in
             await repeatFailedWrites()
+        }
+    }
+
+    private func afterLastWrite(_ body: @escaping () async -> Void) {
+        let previous = lastWrite
+        backgroundTime.hold()
+        lastWrite = Task {
+            defer { backgroundTime.release() }
+            await previous?.value
+            await body()
         }
     }
 

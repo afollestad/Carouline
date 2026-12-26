@@ -74,7 +74,9 @@ extension ProjectLibrary {
         let token = UUID()
         importTokens[address] = token
         importingCells.insert(address)
+        backgroundTime.hold()
         defer {
+            backgroundTime.release()
             if importTokens[address] == token {
                 importTokens[address] = nil
                 importingCells.remove(address)
@@ -106,10 +108,12 @@ extension ProjectLibrary {
         // Named for the import alone, since its format, and so its file name, comes from the copy.
         let staging = store.paths.imports.appending(path: imageID.uuidString)
         var picked: URL?
+        backgroundTime.hold()
         defer {
             for file in [picked, staging].compactMap(\.self) {
                 try? FileManager.default.removeItem(at: file)
             }
+            backgroundTime.release()
         }
         guard let photo = try await source() else {
             return
