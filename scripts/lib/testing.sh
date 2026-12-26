@@ -7,7 +7,7 @@ snapshot_phone_device="iPhone 18 Pro"
 snapshot_wide_device="iPad mini (A17 Pro)"
 # Change it and `SnapshotDevice.iOSVersion` together, only while recording every baseline again, and
 # to one CI's runners have too.
-snapshot_ios_version="27.0"
+snapshot_ios_version="27.2"
 snapshot_suites=(CaroulineTests/SnapshotTests CaroulineTests/WideSnapshotTests)
 
 # Prints the device a snapshot test identifier runs on, or nothing for any other identifier.

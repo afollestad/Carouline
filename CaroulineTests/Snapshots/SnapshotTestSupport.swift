@@ -22,15 +22,13 @@ struct SnapshotDevice: Sendable {
     /// bundle copies every baseline into one folder, where two suites' same-named tests would collide.
     let baselineName: String?
 
-    /// The iOS every baseline is recorded on, `snapshot_ios_version` in `scripts/lib/testing.sh`.
-    static let iOSVersion = "27.0"
+    /// The iOS every baseline is checked on, `snapshot_ios_version` in `scripts/lib/testing.sh`.
+    static let iOSVersion = "27.2"
 
     /// `SnapshotTests`' device.
     static let phone = SnapshotDevice(name: "iPhone 18 Pro", modelIdentifier: "iPhone19,2", baselineName: nil)
 
-    /// `WideSnapshotTests`' device. The narrowest regular width, where sheets turn into
-    /// popovers and form sheets, and the closest stand-in for an opened foldable iPhone, which
-    /// has no simulator.
+    /// `WideSnapshotTests`' device: a regular width, as an unfolded iPhone Duo's is too.
     static let wide = SnapshotDevice(name: "iPad mini (A17 Pro)", modelIdentifier: "iPad16,2", baselineName: "wide")
 }
 

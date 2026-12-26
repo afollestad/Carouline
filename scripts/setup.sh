@@ -50,7 +50,7 @@ fi
 # Creates a simulator of device `$1`, called `$3` or else the device's name, unless one is there, since
 # the run, test, snapshot and screenshot scripts find theirs by name and fail without them. It goes
 # on iOS `$2`, or else on the newest runtime that can run the device. That isn't always the newest
-# iOS: Xcode 27.1's iOS 27.1 runtime runs only iPhone Duo.
+# iOS: iPhone Duo has runtimes of its own, which run nothing else.
 create_simulator() {
   local device=$1
   local version=${2:-}
@@ -68,8 +68,8 @@ create_simulator() {
     return
   fi
   if [ -z "$runtime" ]; then
-    # A Mac can have a device type without a runtime that runs it, like iPhone Duo without the
-    # iOS 27.1 runtime, and only the scripts that use the device need it.
+    # A Mac can have a device type without a runtime that runs it, like iPhone Duo without
+    # its own runtime, and only the scripts that use the device need it.
     echo "warning: skipping the $name simulator, since no installed iOS runtime can run it. Update Xcode and rerun this script to create it." >&2
     return
   fi
