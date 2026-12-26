@@ -318,6 +318,22 @@ struct ProjectLibraryImagesTests {
         #expect(library.photo(at: address) == missing)
     }
 
+    /// An original not shared with the app, or one that won't download, isn't called gone, which
+    /// asks the user to give up on the photo.
+    @Test func tellsAGoneOriginalFromOneItCantReach() async throws {
+        let copy = try await makeLibraryMissingACopy()
+        let library = copy.library
+        func message(from photos: MockPhotoLibrary) async -> String? {
+            library.failure = nil
+            #expect(await library.restorePhoto(at: copy.address, from: photos, asking: true) == .unavailable)
+            return library.failure?.message
+        }
+
+        #expect(await message(from: MockPhotoLibrary())?.contains("no longer in your photo library") == true)
+        #expect(await message(from: MockPhotoLibrary(isLimited: true))?.contains("Allow it in Settings") == true)
+        #expect(await message(from: MockPhotoLibrary(assets: ["A/L0/001"], undownloadable: ["A/L0/001"]))?.contains("Try again later") == true)
+    }
+
     private func contents(of folder: URL) -> [String] {
         (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
     }

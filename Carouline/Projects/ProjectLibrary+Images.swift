@@ -147,7 +147,7 @@ extension ProjectLibrary {
         /// The library can't be read without asking, which only the user's tap should do.
         case needsAccess
         case denied
-        /// The photo has no library original, or the original is gone.
+        /// The photo has no library original, or it couldn't be read or copied.
         case unavailable
     }
 
@@ -194,10 +194,7 @@ extension ProjectLibrary {
             failingAs: asking ? .restorePhoto : nil,
             replacing: image.id
         ) {
-            guard let original = await photos.image(for: assetIdentifier, maxPixelSize: maxPixelSize) else {
-                throw RestoreError.originalGone
-            }
-            return .image(original)
+            .image(try await photos.image(for: assetIdentifier, maxPixelSize: maxPixelSize))
         }
         return photo(at: address)?.id == image.id ? .unavailable : .restored
     }
@@ -301,4 +298,6 @@ extension ProjectLibrary {
 nonisolated enum RestoreError: Error {
     case denied
     case originalGone
+    /// Not among the photos a user giving limited access shared, or gone, which looks the same.
+    case notShared
 }

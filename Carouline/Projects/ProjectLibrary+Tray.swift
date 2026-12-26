@@ -147,10 +147,7 @@ extension ProjectLibrary {
         do {
             // The photo may be removed, or restored another way, while the copy is written.
             try await adoptCopy(request) {
-                guard let original = await photos.image(for: assetIdentifier, maxPixelSize: maxPixelSize) else {
-                    throw RestoreError.originalGone
-                }
-                return .image(original)
+                .image(try await photos.image(for: assetIdentifier, maxPixelSize: maxPixelSize))
             } isCurrent: {
                 trayPhoto(photoID, in: projectID)?.image.id == missing.id
             } place: { image in

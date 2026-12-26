@@ -278,13 +278,13 @@ struct ProjectLibraryLayerImagesTests {
             true
         }
 
-        func image(for assetIdentifier: String, maxPixelSize: Int) async -> UIImage? {
-            nil
+        func image(for assetIdentifier: String, maxPixelSize: Int) async throws -> UIImage {
+            throw RestoreError.originalGone
         }
 
-        func imageData(for assetIdentifier: String) async -> Data? {
+        func imageData(for assetIdentifier: String) async throws -> Data {
             await fetching()
-            return await MockPhotoLibrary(assets: [assetIdentifier]).imageData(for: assetIdentifier)
+            return try await MockPhotoLibrary(assets: [assetIdentifier]).imageData(for: assetIdentifier)
         }
     }
 

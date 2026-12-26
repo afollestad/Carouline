@@ -143,10 +143,7 @@ extension ProjectLibrary {
         var isRestored = false
         do {
             try await adoptCopy(request) {
-                guard let data = await photos.imageData(for: assetIdentifier) else {
-                    throw RestoreError.originalGone
-                }
-                return .data(data)
+                .data(try await photos.imageData(for: assetIdentifier))
             } isCurrent: {
                 true
             } place: { image in
