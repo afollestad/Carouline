@@ -57,10 +57,16 @@ bundle_id="com.afollestad.Carouline"
 # the network. Its State column reads "available (paired)" for one it can reach, and "connected"
 # while a tunnel to it is open.
 physical_devices() {
+  local json
+  json=$(mktemp -t carouline-devices)
+  # Its JSON goes to a file, since the first run after an Xcode update prints that update's setup to
+  # the output.
   xcrun devicectl list devices \
-    --filter "Reality = 'physical' AND Platform = 'iOS' AND properties.connection.pairingState = 'paired' AND (State BEGINSWITH 'available' OR State = 'connected')" \
-    --json-output - --omit-deprecated-fields-in-json --quiet --timeout 10 2>/dev/null |
-    jq -r '.result.devices[] | select(.properties.hardware.udid) | [.properties.hardware.udid, .properties.state.name] | @tsv' || true
+    --filter "Fidelity = 'physical' AND Platform = 'iOS' AND properties.connection.pairingState = 'paired' AND (State BEGINSWITH 'available' OR State = 'connected')" \
+    --json-output "$json" --omit-deprecated-fields-in-json --quiet --timeout 10 >&2 ||
+    echo "warning: couldn't look for real iPhones and iPads, for the reason above." >&2
+  jq -r '.result.devices[]? | select(.properties.hardware.udid) | [.properties.hardware.udid, .properties.state.name] | @tsv' "$json"
+  rm -f "$json"
 }
 
 udid=""
