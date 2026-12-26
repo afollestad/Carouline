@@ -109,6 +109,7 @@ struct ProjectScreen: View {
                 isFailing: library.failure != nil
             ))
         return presentations(over: screen, project: project)
+            .modifier(SavesUnendedEdits(library: library, session: session, layerSession: layerSession))
     }
 
     /// The bar along the bottom while a photo is selected.
