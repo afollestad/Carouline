@@ -92,7 +92,8 @@ struct ExportSheet: View {
     /// The previews and buttons, or, while the slides are prepared, a spinner in the previews'
     /// place and the buttons disabled.
     private func content(_ result: ExportResult?) -> some View {
-        VStack(spacing: 20) {
+        let canSave = result != nil && saving != .saving && saving != .saved
+        return VStack(spacing: 20) {
             if let result {
                 preview(result)
                 notes(result)
@@ -110,9 +111,11 @@ struct ExportSheet: View {
                 } label: {
                     saveLabel
                         .frame(maxWidth: .infinity)
+                        // Rather than the sheet's primary, which is black on the accent in light mode.
+                        .foregroundStyle(canSave ? Color.white : Color.primary)
                 }
                 .buttonStyle(.glassProminent)
-                .disabled(result == nil || saving == .saving || saving == .saved)
+                .disabled(!canSave)
                 ShareLink(items: result?.files ?? []) {
                     Label("Share…", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)

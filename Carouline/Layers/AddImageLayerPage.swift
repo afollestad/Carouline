@@ -30,6 +30,8 @@ struct AddImageLayerPage: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
+                        // Over the sheet's own `Color.primary`, which is black on the accent.
+                        .foregroundStyle(library.importingLayers[slideID] == nil ? Color.white : Color.primary)
                 }
                 // Solid, with white on it, which keeps its contrast on the sheet's glass.
                 .buttonStyle(.borderedProminent)
