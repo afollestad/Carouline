@@ -5,6 +5,7 @@
 
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 @testable import Carouline
 
@@ -20,6 +21,23 @@ struct StripScrollingTests {
             items: [.slide(first), .slide(panorama), .slide(last), .add],
             stops: StripSnapping.stops(cards: .cards(spans: [1, 3, 1]), slideWidth: 300, spacing: 20, addButtonSize: 56)
         )
+    }
+
+    /// What a layout moves isn't a scroll, so turning the screen can't be taken for one.
+    @Test func tellsAScrollFromALayout() {
+        func geometry(offset: CGFloat, content: CGFloat = 2000, width: CGFloat = 400) -> StripGeometry {
+            StripGeometry(ScrollGeometry(
+                contentOffset: CGPoint(x: offset, y: 0),
+                contentSize: CGSize(width: content, height: 500),
+                contentInsets: EdgeInsets(),
+                containerSize: CGSize(width: width, height: 500)
+            ))
+        }
+
+        let before = geometry(offset: 900)
+        #expect(geometry(offset: 1000).isLaidOut(as: before))
+        #expect(!geometry(offset: 600, content: 1000).isLaidOut(as: before))
+        #expect(!geometry(offset: 900, width: 750).isLaidOut(as: before))
     }
 
     /// Anywhere along a panorama, it's the panorama, even at its first slide, where the slide
@@ -241,9 +259,9 @@ struct StripScrollingTests {
         #expect(rest.atOnce)
     }
 
-    /// The slides' width changing, as on turning the screen, moves the strip as the slides moving
-    /// do, animated.
-    @Test func animatesAlongANewSlideWidth() {
+    /// The slides' width changing, as on turning the screen, keeps the same slide of a panorama in
+    /// the middle, moving the strip at once, as the slides change size.
+    @Test func keepsThePlaceAlongAPanoramaAtANewSlideWidth() {
         let slides = [Slide(id: first, layout: .single), Slide(id: panorama, layout: .panorama, span: 3), Slide(id: last, layout: .single)]
         let narrower = StripStops(
             items: stops.items,
@@ -252,6 +270,14 @@ struct StripScrollingTests {
         let old = StripState(position: nil, stops: stops, slides: slides, slideWidth: 300)
         let new = StripState(position: nil, stops: narrower, slides: slides, slideWidth: 200)
 
-        #expect(!new.rest(from: old, at: 400, slideSize: AspectRatio.portrait.exportSize).atOnce)
+        let size = AspectRatio.portrait.exportSize
+        #expect(new.rest(from: old, at: 400, slideSize: size).atOnce)
+        // The panorama's second slide and its last, and back.
+        #expect(new.rest(from: old, at: 620, slideSize: size).offset == 420)
+        #expect(new.rest(from: old, at: 920, slideSize: size).offset == 620)
+        #expect(old.rest(from: new, at: 620, slideSize: size).offset == 920)
+        // Not yet measured, it starts with nothing to scale from.
+        let unmeasured = StripState(position: nil, stops: narrower, slides: slides, slideWidth: 0)
+        #expect(old.rest(from: unmeasured, at: 0, slideSize: size).offset == 0)
     }
 }

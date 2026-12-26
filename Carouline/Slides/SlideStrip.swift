@@ -79,6 +79,9 @@ struct SlideStrip: View {
                     }
             }
         }
+        // Whatever the slides' height, which would otherwise hold the strip's up as its room
+        // shrinks, laying them out over and over, a little smaller each time.
+        .frame(minHeight: 0, maxHeight: .infinity)
         .onGeometryChange(for: StripRoom.self) { proxy in
             StripRoom(size: proxy.size, leading: proxy.safeAreaInsets.leading, trailing: proxy.safeAreaInsets.trailing)
         } action: { room in
@@ -227,7 +230,8 @@ struct SlideStrip: View {
             tracked: tracked,
             slides: project.slides,
             slideSize: project.aspectRatio.exportSize,
-            slideWidth: slideWidth
+            slideWidth: slideWidth,
+            stripWidth: size.width
         ))
         // Held while a gesture moves the selection, so a drag on it moves it rather than the strip,
         // while one off it scrolls the strip as usual.
@@ -335,9 +339,9 @@ struct SlideStrip: View {
     /// instead, whatever its anchor. While a slide's layers are open, it rests on that slide alone.
     private var snapping: StripSnapping {
         if layersSlideID != nil, let index = project.slides.firstIndex(where: { $0.id == layersSlideID }) {
-            return StripSnapping(stops: [stops.stops[index]])
+            return StripSnapping(stops: [stops.stops[index]], tracked: tracked)
         }
-        return StripSnapping(stops: stops.stops)
+        return StripSnapping(stops: stops.stops, tracked: tracked)
     }
 
     /// The slides, then the add button, with where the strip rests for each.

@@ -22,6 +22,7 @@ nonisolated struct StripCard: Equatable {
 /// along a panorama.
 nonisolated struct StripSnapping: ScrollTargetBehavior {
     let stops: [ClosedRange<CGFloat>]
+    let tracked: TrackedScroll
 
     /// Where the strip rests for each card, then the add button, past the leading padding that
     /// rests the first slide's middle in the screen's: each slide's middle in the screen's, and
@@ -62,6 +63,12 @@ nonisolated struct StripSnapping: ScrollTargetBehavior {
         // already rests where it should. Snapping that rect as if it were the visible region
         // would stop the scroll short.
         guard target.anchor == nil else {
+            return
+        }
+        // Asked as well once a layout resizes the strip or its slides, with nothing scrolled, when a
+        // rest would replace the scroll `StripScrolling` keeps its place with. A finger that caught
+        // the strip coasting and lifts without moving it asks the same.
+        guard tracked.isTouched || context.velocity != .zero || target != context.originalTarget else {
             return
         }
         target.rect.origin.x = Self.rest(for: target.rect.minX, among: stops)
