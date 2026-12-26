@@ -108,6 +108,8 @@ struct CustomRatioPage: View {
             // The sheet's glass shows through, except at full height, where the sheet is opaque
             // and the rows would be lost on it.
             .scrollContentBackground(isFull ? .visible : .hidden)
+            // As on `LayerPage`.
+            .containerBackground(.clear, for: .navigation)
             .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: focusedField) { _, field in

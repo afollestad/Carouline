@@ -22,6 +22,8 @@ struct LayerPage: ViewModifier {
             // as far below the buttons.
             .contentMargins(.top, SheetHeight.topGap(margin: margin) - SheetHeight.titleBarBelowButtons, for: .scrollContent)
             .scrollContentBackground(isFull ? .visible : .hidden)
+            // iOS 27 draws an opaque one of its own behind a pushed page.
+            .containerBackground(.clear, for: .navigation)
             // Fades what scrolls under the title, such as the text field as its typefaces are
             // scrolled to. The default cuts it off at a solid band with a hairline.
             .scrollEdgeEffectStyle(.soft, for: .top)
