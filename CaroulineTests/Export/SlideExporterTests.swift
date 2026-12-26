@@ -71,6 +71,33 @@ struct SlideExporterTests {
         #expect(names == ["Trip- Day-Night 01.jpg", "Trip- Day-Night 02.jpg", "Trip- Day-Night 03.jpg"])
     }
 
+    /// A file name holds 255 UTF-16 units, of which the family takes 8 and the syllable, once decomposed, 3.
+    @Test(arguments: ["👨‍👩‍👧", "한"])
+    func exportsAProjectWithAVeryLongName(_ character: String) async throws {
+        let name = "Trip " + String(repeating: character, count: 120)
+        let project = Project(name: name, aspectRatio: .square, slides: [Slide(layout: .single)])
+
+        let file = try #require(try await exporter.export(project).files.first)
+
+        let exported = file.deletingPathExtension().lastPathComponent
+        #expect(exported.hasSuffix("\(character) 01"))
+        #expect(name.hasPrefix(exported.dropLast(3)))
+    }
+
+    @Test func exportsAProjectNamedWithACharacterTheSystemDoesNotKnow() async throws {
+        let project = Project(name: "Trip \u{378}", aspectRatio: .square, slides: [Slide(layout: .single)])
+
+        #expect(try await exporter.export(project).files.map(\.lastPathComponent) == ["Trip 01.jpg"])
+    }
+
+    @Test(arguments: [
+        (" .. Trip. ", "Trip."), ("...", "Carouline"),
+        (String(repeating: "a", count: 159) + " b", String(repeating: "a", count: 159))
+    ])
+    func namesFilesSafely(_ name: String, _ expected: String) {
+        #expect(SlideExporter.fileName(for: name) == expected)
+    }
+
     @Test func fillsGapsAndBorderWithTheBackground() async throws {
         let style = SlideStyle(spacing: 0.05, border: 0.05, background: RGBColor(red: 0, green: 1, blue: 0))
         let slide = Slide(layout: .twoColumns, cells: [photo(), photo()], style: style)

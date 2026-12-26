@@ -109,11 +109,28 @@ nonisolated struct SlideExporter: SlideExporting {
         )
     }
 
+    /// In UTF-16 units once decomposed, of which a file name holds 255. Fewer, since a unit can take
+    /// three of the 1,024 bytes a whole path holds.
+    private static let longestName = 160
+
     /// The project's name, safe as a file name, so shared files read as the project's.
     static func fileName(for name: String) -> String {
-        let safe = name
+        // A leading dot hides a file.
+        let leading = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "."))
+        let visible = name
             .components(separatedBy: CharacterSet(charactersIn: "/:\\"))
             .joined(separator: "-")
+            .unicodeScalars
+            // A file can't be named with one iOS doesn't know, such as a newer version's emoji.
+            .filter { $0.properties.generalCategory != .unassigned }
+            .drop { leading.contains($0) }
+        var length = 0
+        let safe = String(visible)
+            .prefix { character in
+                // Foundation decomposes a file's name, which makes a Korean syllable up to three units.
+                length += String(character).decomposedStringWithCanonicalMapping.utf16.count
+                return length <= longestName
+            }
             .trimmingCharacters(in: .whitespacesAndNewlines)
         return safe.isEmpty ? "Carouline" : safe
     }
