@@ -42,7 +42,7 @@ final class FailureAlerts {
 
     /// The failure `host` shows, if it's on top and nothing holds failures back.
     func failure(for host: UUID) -> LibraryFailure? {
-        holds.isEmpty && hosts.last == host ? library.failure : nil
+        holds.isEmpty && hosts.last == host ? library.failures.first : nil
     }
 }
 
@@ -83,20 +83,59 @@ private struct WindowFailures: ViewModifier {
     }
 }
 
+/// Shows one failure at a time, the next once OK is tapped on the last. One dismissed in another
+/// window stays up here while others wait, since SwiftUI loses track of an alert that takes the
+/// place of one still up, and never takes it down.
 private struct ShowsFailures: ViewModifier {
     @State private var id = UUID()
+    /// What its two alerts show, which take turns, since SwiftUI never puts one up again with no
+    /// moment between.
+    @State private var turns: [LibraryFailure?] = [nil, nil]
+    @State private var turn = 0
+    @State private var isShowing = false
     @Environment(\.failureAlerts) private var alerts
 
     func body(content: Content) -> some View {
         let failure = alerts?.failure(for: id)
+        let isShowing = isShowing && failure != nil
         content
             .onAppear { alerts?.appeared(id) }
             .onDisappear { alerts?.disappeared(id) }
-            .alert(failure?.title ?? "", isPresented: .constant(failure != nil), presenting: failure) { _ in
-                // Let go of only here, not as SwiftUI takes the alert down, which it does too when
-                // what showed it closes. What's under that shows it then.
+            .modifier(FailureAlert(failure: turns[0], isPresented: isShowing && turn == 0, onSeen: seen))
+            .modifier(FailureAlert(failure: turns[1], isPresented: isShowing && turn == 1, onSeen: seen))
+            .onChange(of: failure?.id, initial: true) {
+                if failure == nil || !self.isShowing {
+                    show(failure)
+                }
+            }
+    }
+
+    private func seen(_ failure: LibraryFailure) {
+        alerts?.library.dismiss(failure)
+        show(alerts?.failure(for: id))
+    }
+
+    private func show(_ failure: LibraryFailure?) {
+        isShowing = failure != nil
+        if let failure {
+            turn = 1 - turn
+            turns[turn] = failure
+        }
+    }
+}
+
+private struct FailureAlert: ViewModifier {
+    let failure: LibraryFailure?
+    let isPresented: Bool
+    /// Runs on OK alone, not as SwiftUI takes the alert down, which it does too when what showed it
+    /// closes. What's under that shows it then.
+    let onSeen: (LibraryFailure) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .alert(failure?.title ?? "", isPresented: .constant(isPresented), presenting: failure) { failure in
                 Button("OK", role: .cancel) {
-                    alerts?.library.failure = nil
+                    onSeen(failure)
                 }
             } message: { failure in
                 Text(failure.message)

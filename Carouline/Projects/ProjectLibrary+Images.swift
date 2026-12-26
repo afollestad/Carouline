@@ -61,7 +61,7 @@ extension ProjectLibrary {
                 }
             } catch {
                 if let failureKind {
-                    failure = LibraryFailure(kind: failureKind, error: error)
+                    report(LibraryFailure(kind: failureKind, error: error))
                 }
             }
         }
@@ -221,7 +221,7 @@ extension ProjectLibrary {
             return .needsAccess
         }
         guard await photos.requestReadAccess() else {
-            failure = LibraryFailure(kind: .restorePhoto, error: RestoreError.denied)
+            report(LibraryFailure(kind: .restorePhoto, error: RestoreError.denied))
             return .denied
         }
         return nil

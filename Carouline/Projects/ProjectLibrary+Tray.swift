@@ -155,7 +155,7 @@ extension ProjectLibrary {
             }
         } catch {
             if asking {
-                failure = LibraryFailure(kind: .restorePhoto, error: error)
+                report(LibraryFailure(kind: .restorePhoto, error: error))
             }
         }
         return trayRestoreOutcome(of: photoID, in: projectID, missing: missing)
@@ -186,7 +186,7 @@ extension ProjectLibrary {
                 return true
             }
         } catch {
-            failure = LibraryFailure(kind: .importPhoto, error: error)
+            report(LibraryFailure(kind: .importPhoto, error: error))
         }
     }
 

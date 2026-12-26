@@ -170,7 +170,7 @@ struct ProjectLibraryTests {
 
         #expect(library.isLoaded)
         #expect(library.projects.isEmpty)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
     }
 
     @Test func reportsAWriteThatFails() async {
@@ -178,7 +178,7 @@ struct ProjectLibraryTests {
         _ = library.createProject(aspectRatio: .portrait)
         await library.flush()
 
-        #expect(library.failure?.kind == .write)
+        #expect(library.failures.first?.kind == .write)
     }
 
     /// Otherwise the next launch loads what was on disk before the save that failed.
@@ -189,7 +189,7 @@ struct ProjectLibraryTests {
         library.rename(failed.id, to: "Renamed")
         let other = library.createProject(aspectRatio: .square)
         await library.flush()
-        library.failure = nil
+        library.failures.forEach(library.dismiss)
 
         await store.setFailing(false)
         library.rename(other.id, to: "Other")
@@ -197,7 +197,23 @@ struct ProjectLibraryTests {
 
         #expect(await store.projects == Dictionary(uniqueKeysWithValues: library.projects.map { ($0.id, $0) }))
         #expect(library.projects.map(\.name) == ["Other", "Renamed"])
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
+    }
+
+    /// As after making room on a full phone, with the alert still waiting behind another.
+    @Test func saysNothingOfAFailedSaveOnceItsSaved() async {
+        let store = FailingStore()
+        let library = ProjectLibrary(store: store, projects: [])
+        library.report(LibraryFailure(kind: .importPhoto, error: CocoaError(.fileWriteOutOfSpace)))
+        _ = library.createProject(aspectRatio: .portrait)
+        await library.flush()
+        #expect(library.failures.map(\.kind) == [.importPhoto, .write])
+
+        await store.setFailing(false)
+        library.retryFailedWrites()
+        await library.flush()
+
+        #expect(library.failures.map(\.kind) == [.importPhoto])
     }
 
     @Test func neverSavesADeletedProjectAgain() async {
@@ -240,12 +256,12 @@ struct ProjectLibraryTests {
         await store.setFailing(true)
         library.delete(project.id)
         await library.flush()
-        library.failure = nil
+        library.failures.forEach(library.dismiss)
 
         library.retryFailedWrites()
         await library.flush()
         #expect(await store.projects.count == 1)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
 
         await store.setFailing(false)
         library.retryFailedWrites()

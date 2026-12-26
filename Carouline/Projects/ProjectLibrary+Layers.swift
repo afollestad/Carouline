@@ -80,7 +80,7 @@ extension ProjectLibrary {
                 return true
             }
         } catch {
-            failure = LibraryFailure(kind: .importPhoto, error: error)
+            report(LibraryFailure(kind: .importPhoto, error: error))
         }
         return address
     }
@@ -114,7 +114,7 @@ extension ProjectLibrary {
                 return saveLayer(layer, in: address.slideID, of: address.projectID)
             }
         } catch {
-            failure = LibraryFailure(kind: .importPhoto, error: error)
+            report(LibraryFailure(kind: .importPhoto, error: error))
         }
     }
 
@@ -157,7 +157,7 @@ extension ProjectLibrary {
             }
         } catch {
             if asking {
-                failure = LibraryFailure(kind: .restorePhoto, error: error)
+                report(LibraryFailure(kind: .restorePhoto, error: error))
             }
         }
         return isRestored ? .restored : .unavailable

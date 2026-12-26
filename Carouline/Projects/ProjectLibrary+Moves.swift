@@ -128,7 +128,7 @@ extension ProjectLibrary {
                 }
             } catch {
                 if let failureKind {
-                    failure = LibraryFailure(kind: failureKind, error: error)
+                    report(LibraryFailure(kind: failureKind, error: error))
                 }
                 return
             }

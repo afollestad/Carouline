@@ -185,7 +185,7 @@ struct ProjectLibraryLayerImagesTests {
         }
 
         #expect(address == nil)
-        #expect(fixture.library.failure?.kind == .importPhoto)
+        #expect(fixture.library.failures.first?.kind == .importPhoto)
         #expect(fixture.library.project(fixture.projectID)?.slides.first?.layers.isEmpty == true)
     }
 
@@ -305,7 +305,7 @@ struct ProjectLibraryLayerImagesTests {
         #expect(outcome == .unavailable)
         #expect(library.layer(at: address) == nil)
         #expect(copies(in: copy.fixture.projectID).isEmpty)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
     }
 
     @Test func restoringALayerOnSightNeverAsksForAccess() async throws {
@@ -315,7 +315,7 @@ struct ProjectLibraryLayerImagesTests {
 
         #expect(await library.restoreLayerImage(at: copy.address, missing: copy.missingID, from: photos, asking: false) == .needsAccess)
         #expect(library.layer(at: copy.address) == copy.missing)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
     }
 
     @Test func reportsALayersGoneOriginalOnlyWhenAsked() async throws {
@@ -323,9 +323,9 @@ struct ProjectLibraryLayerImagesTests {
         let library = copy.fixture.library
 
         #expect(await library.restoreLayerImage(at: copy.address, missing: copy.missingID, from: MockPhotoLibrary(), asking: false) == .unavailable)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
         #expect(await library.restoreLayerImage(at: copy.address, missing: copy.missingID, from: MockPhotoLibrary(), asking: true) == .unavailable)
-        #expect(library.failure?.kind == .restorePhoto)
+        #expect(library.failures.first?.kind == .restorePhoto)
         #expect(library.layer(at: copy.address) == copy.missing)
     }
 

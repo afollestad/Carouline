@@ -126,7 +126,7 @@ struct ProjectLibraryTrayTests {
         await library.importToTray([IncomingPhoto(assetIdentifier: nil) { .file(broken) }], in: address.projectID)
 
         #expect(library.project(address.projectID)?.tray.isEmpty == true)
-        #expect(library.failure?.kind == .importPhoto)
+        #expect(library.failures.first?.kind == .importPhoto)
         #expect(library.importingTray.isEmpty)
         // The saves it made reach the disk before the suite's directory goes.
         await library.flush()
@@ -248,7 +248,7 @@ struct ProjectLibraryTrayTests {
         await library.land(.tray(projectID: address.projectID, photoID: photo.id), at: address)
 
         #expect(library.photo(at: address) == nil)
-        #expect(library.failure?.kind == .importPhoto)
+        #expect(library.failures.first?.kind == .importPhoto)
         // The saves it made reach the disk before the suite's directory goes.
         await library.flush()
     }
@@ -391,9 +391,9 @@ struct ProjectLibraryTrayTests {
         try deleteCopy(of: photo.image, in: address.projectID)
 
         #expect(await library.restoreTrayPhoto(photo.id, in: address.projectID, from: MockPhotoLibrary(), asking: false) == .unavailable)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
         #expect(await library.restoreTrayPhoto(photo.id, in: address.projectID, from: MockPhotoLibrary(), asking: true) == .unavailable)
-        #expect(library.failure?.kind == .restorePhoto)
+        #expect(library.failures.first?.kind == .restorePhoto)
         #expect(library.trayPhoto(photo.id, in: address.projectID) == photo)
         // The saves it made reach the disk before the suite's directory goes.
         await library.flush()
@@ -449,6 +449,6 @@ struct ProjectLibraryTrayTests {
 
         #expect(outcome == .restored)
         #expect(library.photo(at: address)?.trayPhotoID == photo.id)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
     }
 }

@@ -17,7 +17,7 @@ struct FailureAlertsTests {
     private func alerts() -> FailureAlerts {
         let alerts = FailureAlerts(library: library)
         alerts.appeared(screen)
-        library.failure = LibraryFailure(kind: .importPhoto, error: CocoaError(.fileReadUnknown))
+        library.report(LibraryFailure(kind: .importPhoto, error: CocoaError(.fileReadUnknown)))
         return alerts
     }
 
@@ -45,6 +45,22 @@ struct FailureAlertsTests {
 
         alerts.release(camera)
         #expect(alerts.failure(for: screen) != nil)
+    }
+
+    /// As on a full phone, where an import and the save after it can fail together.
+    @Test func aSecondFailureWaitsForTheFirstToBeSeen() throws {
+        let alerts = alerts()
+        let first = try #require(alerts.failure(for: screen))
+        library.report(LibraryFailure(kind: .write, error: CocoaError(.fileWriteOutOfSpace)))
+        library.report(LibraryFailure(kind: .importPhoto, error: CocoaError(.fileReadUnknown)))
+        #expect(alerts.failure(for: screen)?.id == first.id)
+
+        library.dismiss(first)
+        let second = try #require(alerts.failure(for: screen))
+        #expect(second.kind == .write)
+
+        library.dismiss(second)
+        #expect(alerts.failure(for: screen) == nil)
     }
 
     @Test func aRepeatedAppearanceKeepsItsPlace() {

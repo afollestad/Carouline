@@ -21,8 +21,8 @@ final class ProjectLibrary {
     var importingLayers: [UUID: Int] = [:]
     /// Projects with photos on their way into the tray, and how many each.
     var importingTray: [UUID: Int] = [:]
-    /// The last write, import or save to Photos that failed, until someone shows it.
-    var failure: LibraryFailure?
+    /// Writes, imports and saves to Photos that failed and haven't been seen yet, oldest first.
+    private(set) var failures: [LibraryFailure] = []
 
     @ObservationIgnored let store: any ProjectStoring
     /// How many projects the store held when the library was made, and the sample a first launch
@@ -94,6 +94,19 @@ final class ProjectLibrary {
         await loading.value
     }
 
+    /// Reports a failure, unless one that reads the same is still to be seen, as when several
+    /// photos picked together fail.
+    func report(_ failure: LibraryFailure) {
+        if !failures.contains(where: { $0.title == failure.title && $0.message == failure.message }) {
+            failures.append(failure)
+        }
+    }
+
+    /// Lets go of a failure once it's been seen, and not one reported while it was up.
+    func dismiss(_ failure: LibraryFailure) {
+        failures.removeAll { $0.id == failure.id }
+    }
+
     func project(_ id: UUID) -> Project? {
         projects.first { $0.id == id }
     }
@@ -159,7 +172,7 @@ final class ProjectLibrary {
                 if let projectID {
                     failedWrites.insert(projectID)
                 }
-                failure = LibraryFailure(kind: .write, error: error)
+                report(LibraryFailure(kind: .write, error: error))
                 return
             }
             if let projectID {
@@ -188,7 +201,7 @@ final class ProjectLibrary {
     }
 
     /// Brings the disk up to date with each project a write failed for, as it is now, without
-    /// another alert for one that fails again.
+    /// another alert for one that fails again. Once none are left, one not seen yet is no longer true.
     private func repeatFailedWrites() async {
         for id in failedWrites {
             do {
@@ -201,6 +214,9 @@ final class ProjectLibrary {
             } catch {
                 continue
             }
+        }
+        if failedWrites.isEmpty {
+            failures.removeAll { $0.kind == .write }
         }
     }
 

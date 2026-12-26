@@ -242,7 +242,7 @@ struct ExportSheet: View {
             saving = .denied
         } catch {
             saving = .idle
-            library.failure = LibraryFailure(kind: .saveSlides, error: error)
+            library.report(LibraryFailure(kind: .saveSlides, error: error))
         }
     }
 }

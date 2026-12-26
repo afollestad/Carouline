@@ -233,7 +233,7 @@ struct ProjectLibraryImagesTests {
         await library.flush()
 
         #expect(library.photo(at: address) == nil)
-        #expect(library.failure?.kind == .importPhoto)
+        #expect(library.failures.first?.kind == .importPhoto)
         #expect(library.importingCells.isEmpty)
     }
 
@@ -295,7 +295,7 @@ struct ProjectLibraryImagesTests {
 
         #expect(await library.restorePhoto(at: address, from: photos, asking: false) == .needsAccess)
         #expect(library.photo(at: address) == missing)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
     }
 
     @Test func reportsAccessTheUserRefused() async throws {
@@ -304,7 +304,7 @@ struct ProjectLibraryImagesTests {
         let photos = MockPhotoLibrary(canReadWithoutAsking: false, grantsAccess: false, assets: ["A/L0/001"])
 
         #expect(await library.restorePhoto(at: address, from: photos, asking: true) == .denied)
-        #expect(library.failure?.kind == .restorePhoto)
+        #expect(library.failures.first?.kind == .restorePhoto)
     }
 
     @Test func reportsAGoneOriginalOnlyWhenAsked() async throws {
@@ -312,9 +312,9 @@ struct ProjectLibraryImagesTests {
         let library = copy.library, address = copy.address, missing = copy.missing
 
         #expect(await library.restorePhoto(at: address, from: MockPhotoLibrary(), asking: false) == .unavailable)
-        #expect(library.failure == nil)
+        #expect(library.failures.isEmpty)
         #expect(await library.restorePhoto(at: address, from: MockPhotoLibrary(), asking: true) == .unavailable)
-        #expect(library.failure?.kind == .restorePhoto)
+        #expect(library.failures.first?.kind == .restorePhoto)
         #expect(library.photo(at: address) == missing)
     }
 
@@ -324,9 +324,9 @@ struct ProjectLibraryImagesTests {
         let copy = try await makeLibraryMissingACopy()
         let library = copy.library
         func message(from photos: MockPhotoLibrary) async -> String? {
-            library.failure = nil
+            library.failures.forEach(library.dismiss)
             #expect(await library.restorePhoto(at: copy.address, from: photos, asking: true) == .unavailable)
-            return library.failure?.message
+            return library.failures.first?.message
         }
 
         #expect(await message(from: MockPhotoLibrary())?.contains("no longer in your photo library") == true)

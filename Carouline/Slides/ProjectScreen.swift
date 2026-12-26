@@ -106,7 +106,7 @@ struct ProjectScreen: View {
                 layerSelection: layerSession.selection,
                 isHoldingPhoto: held != nil,
                 isImportingToTray: library.importingTray[project.id] != nil,
-                isFailing: library.failure != nil
+                isFailing: !library.failures.isEmpty
             ))
         return presentations(over: screen, project: project)
             .modifier(SavesUnendedEdits(library: library, session: session, layerSession: layerSession))
