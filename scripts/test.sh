@@ -76,7 +76,7 @@ if [ "${#wide_tests[@]}" -gt 0 ]; then
   wide_udid=$(test_simulator "$snapshot_wide_device")
 fi
 
-# Runs the flags after simulator `$2`, called `$1`, on it.
+# Runs the flags after simulator `$2`, of device `$1`, on it.
 # Parallel testing runs on simulator clones, which boot slowly and shut the original down.
 # Failure diagnostics take a sysdiagnose that stalls every failing run for about ten minutes.
 run_tests() {

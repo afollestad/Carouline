@@ -22,6 +22,12 @@ snapshot_device() {
   esac
 }
 
+# Names the simulator a snapshot suite's device `$1` is tested on. It's this project's own, since
+# another's tests running on a shared one at the same time would cover these tests' screens.
+snapshot_simulator_name() {
+  echo "Carouline Test $1"
+}
+
 # Prints the UDID of the simulator to test `$1`, a name or UDID, on: a snapshot suite's device on the
 # baselines' iOS, or any other on the newest iOS that has it. Fails, saying why, without one. Needs
 # simulators.sh.
@@ -29,6 +35,7 @@ test_simulator() {
   local device=$1
   local version=""
   if [ "$device" = "$snapshot_phone_device" ] || [ "$device" = "$snapshot_wide_device" ]; then
+    device=$(snapshot_simulator_name "$device")
     version=$snapshot_ios_version
   fi
   local found
@@ -63,7 +70,7 @@ prepare_snapshot_artifacts() {
 # A simulator whose SpringBoard crashes as it boots, as one does on every boot once its wallpaper
 # state goes bad, leaves the test host without a window scene, and every snapshot then fails
 # with "Snapshots need the host app's window scene". Names the crash reports for simulator
-# `$2`, a UDID, called `$1`, since `$3`, in seconds since the epoch, and the erase that clears it.
+# `$2`, a UDID, of device `$1`, since `$3`, in seconds since the epoch, and the erase that clears it.
 warn_about_springboard_crashes() {
   local device=$1
   local udid=$2
@@ -73,7 +80,7 @@ warn_about_springboard_crashes() {
   reports=$(find "$HOME/Library/Logs/DiagnosticReports" -name 'SpringBoard-*.ips' \
     -newermt "$(date -r "$since" '+%Y-%m-%d %H:%M:%S')" -exec grep -l "SimDevice.$udid" {} + 2>/dev/null || true)
   if [ -n "$reports" ]; then
-    echo "warning: SpringBoard crashed on $device during this run, so its results can't be trusted:" >&2
+    echo "warning: SpringBoard crashed on $device simulator $udid during this run, so its results can't be trusted:" >&2
     echo "$reports" >&2
     echo "Run again. If it keeps crashing, erase the simulator: xcrun simctl erase $udid" >&2
   fi

@@ -47,18 +47,19 @@ if [ -z "$(newest_ios_runtime)" ]; then
   exit 1
 fi
 
-# Creates a simulator by this name unless one is there, since the run, test, snapshot and screenshot
-# scripts find their devices by name and fail without them. It goes on iOS `$2`, or else on the
-# newest runtime that can run the device. That isn't always the newest iOS: Xcode 27.1's iOS 27.1
-# runtime runs only iPhone Duo.
+# Creates a simulator of device `$1`, called `$3` or else the device's name, unless one is there, since
+# the run, test, snapshot and screenshot scripts find theirs by name and fail without them. It goes
+# on iOS `$2`, or else on the newest runtime that can run the device. That isn't always the newest
+# iOS: Xcode 27.1's iOS 27.1 runtime runs only iPhone Duo.
 create_simulator() {
-  local name=$1
+  local device=$1
   local version=${2:-}
+  local name=${3:-$device}
   local device_type runtime
   device_type=$(xcrun simctl list devicetypes --json |
-    jq -r --arg name "$name" 'first(.devicetypes[] | select(.name == $name) | .identifier) // empty')
+    jq -r --arg name "$device" 'first(.devicetypes[] | select(.name == $name) | .identifier) // empty')
   if [ -z "$device_type" ]; then
-    echo "error: this Xcode has no '$name' simulator. Update Xcode and rerun this script." >&2
+    echo "error: this Xcode has no '$device' simulator. Update Xcode and rerun this script." >&2
     exit 1
   fi
   runtime=$(newest_ios_runtime "$device_type" "$version")
@@ -81,8 +82,9 @@ create_simulator() {
   echo "Created $name simulator${version:+ on iOS $version}"
 }
 
-create_simulator "$snapshot_phone_device" "$snapshot_ios_version"
-create_simulator "$snapshot_wide_device" "$snapshot_ios_version"
+for device in "$snapshot_phone_device" "$snapshot_wide_device"; do
+  create_simulator "$device" "$snapshot_ios_version" "$(snapshot_simulator_name "$device")"
+done
 for device in "${screenshot_devices[@]}"; do
   create_simulator "$device"
 done

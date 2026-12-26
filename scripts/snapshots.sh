@@ -101,7 +101,7 @@ run_and_format() {
   return "$status"
 }
 
-# Runs the `-only-testing` flags after simulator `$2`, called `$1`, on it. Text formats with the process
+# Runs the `-only-testing` flags after simulator `$2`, of device `$1`, on it. Text formats with the process
 # locale, so tests launch in the one the baselines use. Parallel testing boots slow simulator
 # clones, and failure diagnostics take a sysdiagnose that stalls every failing run for about
 # ten minutes.
