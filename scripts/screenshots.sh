@@ -148,19 +148,30 @@ fold_failed() {
   exit 1
 }
 
-# Saves simulator `$1`'s display `$2`, or simctl's default when it's empty, to `$3` once the app
-# stops moving: four seconds for it to launch, then until two frames a second apart match, so
-# loading placeholders, the debug sheet's half-second delay and its slide in are all over. Gives
-# up after twenty seconds. A warm launch stays blank until about two seconds in while it writes
-# the demo store, and blank frames match each other, so a shorter wait could keep one.
+# Saves a screenshot of simulator `$1`'s display `$2`, or its only one when that's empty, to `$3`.
+# simctl writes notes to its error output on success too, so they show only when it fails.
+screenshot() {
+  local output
+  if ! output=$(xcrun simctl io "$1" screenshot ${2:+"--display=$2"} "$3" 2>&1); then
+    echo "error: couldn't take a screenshot of simulator $1:" >&2
+    echo "$output" >&2
+    return 1
+  fi
+}
+
+# Takes `screenshot`'s arguments and saves one once the app stops moving: four seconds for it to
+# launch, then until two frames a second apart match, so loading placeholders, the debug sheet's
+# half-second delay and its slide in are all over. Gives up after twenty seconds. A warm launch
+# stays blank until about two seconds in while it writes the demo store, and blank frames match each
+# other, so a shorter wait could keep one.
 capture_settled() {
   local udid=$1 display=$2 destination=$3
   local previous="$scratch/previous.png" current="$scratch/current.png"
   sleep 4
-  xcrun simctl io "$udid" screenshot ${display:+"--display=$display"} "$previous" >/dev/null 2>&1
+  screenshot "$udid" "$display" "$previous"
   for _ in $(seq 1 20); do
     sleep 1
-    xcrun simctl io "$udid" screenshot ${display:+"--display=$display"} "$current" >/dev/null 2>&1
+    screenshot "$udid" "$display" "$current"
     if cmp -s "$previous" "$current"; then
       mv "$current" "$destination"
       return
@@ -186,8 +197,8 @@ for device in "${devices[@]}"; do
   status_bar_restores+=("$udid")
   xcrun simctl status_bar "$udid" override --time "$status_bar_time" --dataNetwork wifi --wifiMode active \
     --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName '' --batteryState discharging --batteryLevel 100
-  # A Duo's screen that's off captures solid black, and simctl's default can be that one, so its
-  # shots name the inner display duoctl reports.
+  # simctl can refuse to choose between a Duo's two screens, and the one that's off captures solid
+  # black, so its shots name the inner display duoctl reports.
   display=""
   if [ "$device_type" = "$duo_device_type" ]; then
     if ! command -v duoctl >/dev/null 2>&1; then
