@@ -12,4 +12,15 @@ if ! command -v swiftlint >/dev/null 2>&1; then
   exit 1
 fi
 
+# `--staged` lints what's about to be committed, from a copy of the index, since a file on disk can
+# differ from its staged version. Relative paths then read as the repo's own.
+if [ "${1:-}" = "--staged" ]; then
+  shift
+  staged=$(mktemp -d "${TMPDIR:-/tmp}/carouline-lint.XXXXXX")
+  trap 'rm -rf "$staged"' EXIT
+  git ls-files -z -- .swiftlint.yml '*.swift' | git checkout-index -z --stdin --prefix="$staged/"
+  cd "$staged"
+  set -- --no-cache --reporter relative-path "$@"
+fi
+
 swiftlint "$@"
