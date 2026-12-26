@@ -5,6 +5,7 @@
 
 import Foundation
 import Observation
+import Photos
 
 /// Every project, as the screens show and change them. Changes apply at once in memory and
 /// reach the disk through `store` in the order they were made, or later if a write fails.
@@ -243,6 +244,8 @@ struct LibraryFailure: Identifiable {
     var message: String {
         switch kind {
         case .write: "Carouline couldn't save your latest changes. \(error.localizedDescription)"
+        case .importPhoto where Self.isUnwritten(error), .restorePhoto where Self.isUnwritten(error):
+            "Carouline couldn't save a copy of that photo. Free up some space on this device, then try again."
         case .importPhoto: "Carouline couldn't read that photo. Try another, or the same one again."
         case .restorePhoto:
             switch error as? RestoreError {
@@ -252,6 +255,20 @@ struct LibraryFailure: Identifiable {
                 "The original isn't shared with Carouline, or it's gone from your library. Allow it in Settings, or choose another photo."
             case nil: "Carouline couldn't read the original from your photo library. Try again later."
             }
+        }
+    }
+
+    /// Whether `error`, or one under it, is a copy that couldn't be written, as on a full device,
+    /// rather than a photo that couldn't be read. ImageIO says only that it couldn't write.
+    private nonisolated static func isUnwritten(_ error: any Error) -> Bool {
+        if case ImageImporter.ImportError.unwritable = error {
+            return true
+        }
+        let error = error as NSError
+        return switch (error.domain, error.code) {
+        case (NSCocoaErrorDomain, CocoaError.fileWriteOutOfSpace.rawValue), (NSPOSIXErrorDomain, Int(ENOSPC)),
+             (PHPhotosErrorDomain, PHPhotosError.notEnoughSpace.rawValue): true
+        default: error.underlyingErrors.contains(where: isUnwritten)
         }
     }
 }

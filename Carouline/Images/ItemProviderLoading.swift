@@ -32,7 +32,7 @@ extension IncomingPhoto {
         providers.map { provider in
             let photo = ItemProviderLoading.load(PickedPhoto.self, from: provider)
             return IncomingPhoto(assetIdentifier: nil) {
-                .file(try await photo().url)
+                .file(try await photo().copy.get())
             }
         }
     }

@@ -174,7 +174,7 @@ struct LayersSheet: View {
             }
             pickedImage = nil
             actions.importImage(slideID, item.itemIdentifier) {
-                try await item.loadTransferable(type: PickedPhoto.self).map { .file($0.url) }
+                try await item.loadTransferable(type: PickedPhoto.self).map { .file(try $0.copy.get()) }
             }
         }
         .presentationDetents(detents, selection: detent)

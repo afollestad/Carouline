@@ -111,7 +111,7 @@ struct PhotoPickerHost: ViewModifier {
         pickedItems = []
         let photos = added.map { item in
             IncomingPhoto(assetIdentifier: item.itemIdentifier) {
-                try await item.loadTransferable(type: PickedPhoto.self).map { .file($0.url) }
+                try await item.loadTransferable(type: PickedPhoto.self).map { .file(try $0.copy.get()) }
             }
         }
         if case .tray(let projectID) = target {
