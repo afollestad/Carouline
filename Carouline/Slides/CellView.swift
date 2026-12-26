@@ -289,13 +289,8 @@ struct CellView: View {
 
     /// Moves the photo a tenth of the cell, for VoiceOver, which can't drag.
     private func nudge(_ image: PlacedImage, x: CGFloat, y: CGFloat) {
-        let crop = CropGeometry.panned(
-            image.crop,
-            by: CGSize(width: x * size.width / 10, height: y * size.height / 10),
-            imageSize: image.pixelSize,
-            cellSize: size
-        )
-        actions.setCrop(crop, address)
+        let step = CGSize(width: x * size.width / 10, height: y * size.height / 10)
+        actions.setCrop(session.panned(image, by: step), address)
     }
 
     @ViewBuilder

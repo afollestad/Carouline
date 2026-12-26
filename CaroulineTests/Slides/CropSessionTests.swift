@@ -113,6 +113,17 @@ struct CropSessionTests {
         #expect(session.liveCrop == panned(zoomed, by: -30))
     }
 
+    /// VoiceOver's moves build on a crop the slider left unsaved, which mustn't come back after.
+    @Test func panningBuildsOnACropTheSliderLeftAndLetsItGo() {
+        let session = session()
+        let zoomed = CropGeometry.zoomed(image.crop, to: 2, imageSize: image.pixelSize, cellSize: session.cellSize)
+        session.liveCrop = zoomed
+
+        #expect(session.panned(image, by: CGSize(width: -30, height: 0)) == panned(zoomed, by: -30))
+        #expect(session.liveCrop == nil)
+        #expect(session.panned(image, by: CGSize(width: -30, height: 0)) == panned(image.crop, by: -30))
+    }
+
     /// A crop the zoom slider left unsaved, which nothing else ends, is saved to the selected
     /// photo and let go.
     @Test func savesACropTheSliderLeft() async throws {

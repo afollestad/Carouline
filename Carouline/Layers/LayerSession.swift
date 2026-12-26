@@ -241,8 +241,12 @@ final class LayerSession {
     }
 
     /// Saves a gesture's or the size slider's `placement` for the layer at `address`: into a new
-    /// layer's draft, since the library doesn't have it yet, or else the library.
+    /// layer's draft, since the library doesn't have it yet, or else the library. Lets go of what the
+    /// slider left unsaved for it, which would hide `placement` and then replace it.
     func commitPlacement(_ placement: LayerPlacement, at address: LayerAddress, to library: ProjectLibrary) {
+        if address == selection {
+            livePlacement = nil
+        }
         if isDraftNew, draftLayerID == address.layerID {
             let span = library.project(address.projectID)?.slides.first { $0.id == address.slideID }?.span ?? 1
             draft = draft?.moved(to: placement, span: span)

@@ -104,7 +104,6 @@ struct LayerBarOverlay: ViewModifier {
             onStraighten: {
                 var placement = session.livePlacement ?? layer.placement
                 placement.rotation = 0
-                session.livePlacement = nil
                 actions.setPlacement(placement, selection)
             },
             onDelete: { actions.delete(selection) },

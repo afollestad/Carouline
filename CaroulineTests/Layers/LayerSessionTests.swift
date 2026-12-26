@@ -286,4 +286,30 @@ struct LayerSessionTests {
         #expect(session.livePlacement == nil)
         await library.flush()
     }
+
+    /// VoiceOver's moves place a layer from what the slider left unsaved, which mustn't come back
+    /// after. Another layer's is left alone.
+    @Test func committingAPlacementLetsGoOfWhatTheSliderLeft() async throws {
+        let library = ProjectLibrary(store: CountingStore(), projects: [])
+        let projectID = library.createProject(aspectRatio: .portrait).id
+        let slideID = try #require(library.addSlide(.single, to: projectID))
+        let other = Layer(content: .text(TextLayer(text: "Bye")))
+        library.saveLayer(layer, in: slideID, of: projectID)
+        library.saveLayer(other, in: slideID, of: projectID)
+        let address = LayerAddress(projectID: projectID, slideID: slideID, layerID: layer.id)
+        let session = LayerSession(selection: address)
+        var placement = layer.placement
+        placement.scale = 2
+        session.livePlacement = placement
+
+        session.commitPlacement(other.placement, at: LayerAddress(projectID: projectID, slideID: slideID, layerID: other.id), to: library)
+        #expect(session.livePlacement == placement)
+        placement.centerX += 0.05
+        session.commitPlacement(placement, at: address, to: library)
+        session.saveLivePlacement(to: library)
+
+        #expect(library.layer(at: address)?.placement == placement)
+        #expect(session.livePlacement == nil)
+        await library.flush()
+    }
 }

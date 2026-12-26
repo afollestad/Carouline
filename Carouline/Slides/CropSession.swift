@@ -79,6 +79,14 @@ final class CropSession {
         return liveCrop
     }
 
+    /// Pans `image` for one of VoiceOver's moves, returning the crop to save. It builds on what the
+    /// zoom slider left unsaved and lets go of it, or that would hide the move and then replace it.
+    func panned(_ image: PlacedImage, by translation: CGSize) -> ImageCrop {
+        let start = liveCrop ?? image.crop
+        discardFraming()
+        return CropGeometry.panned(start, by: translation, imageSize: image.pixelSize, cellSize: cellSize)
+    }
+
     /// Saves a crop the zoom slider left unsaved, as VoiceOver's adjustments and `axe slider` do,
     /// since they never end an edit.
     func saveLiveCrop(to library: ProjectLibrary) {
