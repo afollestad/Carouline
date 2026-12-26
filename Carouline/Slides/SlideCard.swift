@@ -251,6 +251,8 @@ struct SlideCard: View {
             layerActions.sheet(slide.id)
                 .frame(idealWidth: LayersSheet.popoverSize.width, idealHeight: LayersSheet.popoverSize.height)
                 .countsAsPopover()
+                // At once, or asking for its layers again as it fades away would change nothing.
+                .background { ClosingReader { layerActions.isShowingSheet(slide.id).wrappedValue = false } }
         }
     }
 

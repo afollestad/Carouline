@@ -59,7 +59,6 @@ struct ConfirmationPopover<Actions: View>: View {
         .background {
             if let onClosing {
                 ClosingReader(onClosing: onClosing)
-                    .accessibilityHidden(true)
             }
         }
     }
@@ -147,36 +146,6 @@ private struct DialogButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(configuration.isPressed ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary), in: .capsule)
             .contentShape(.capsule)
-    }
-}
-
-/// Tells `onClosing` as soon as the popover it's in starts to close, from UIKit's own word, where
-/// SwiftUI's `isPresented` and `onDisappear` only say so once it has gone, half a second after a tap
-/// outside it.
-private struct ClosingReader: UIViewControllerRepresentable {
-    let onClosing: () -> Void
-
-    final class Controller: UIViewController {
-        var onClosing: () -> Void = {}
-
-        override func viewDidLoad() {
-            super.viewDidLoad()
-            // Behind the popover's content, where it would only take touches meant for it.
-            view.isUserInteractionEnabled = false
-        }
-
-        override func viewWillDisappear(_ animated: Bool) {
-            super.viewWillDisappear(animated)
-            onClosing()
-        }
-    }
-
-    func makeUIViewController(context: Context) -> Controller {
-        Controller()
-    }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.onClosing = onClosing
     }
 }
 
