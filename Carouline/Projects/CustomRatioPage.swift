@@ -106,8 +106,11 @@ struct CustomRatioPage: View {
             // leaves reading as one block.
             .listSectionSpacing(28)
             // The sheet's glass shows through, except at full height, where the sheet is opaque
-            // and the rows would be lost on it.
-            .scrollContentBackground(isFull ? .visible : .hidden)
+            // and the rows would be lost on it. Drawn here, since the list's own comes back only
+            // behind its sections, not the gaps `listSectionSpacing` leaves between them. Behind the
+            // keyboard too, whose corners show it.
+            .scrollContentBackground(.hidden)
+            .background { (isFull ? Color(.systemGroupedBackground) : .clear).ignoresSafeArea() }
             // As on `LayerPage`.
             .containerBackground(.clear, for: .navigation)
             .scrollEdgeEffectStyle(.soft, for: .top)
