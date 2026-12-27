@@ -61,8 +61,8 @@ struct LayerList: View {
             ApplyStyleSection(library: library, projectID: projectID, slideID: slideID, session: session)
         }
         .layerPage("Layers", close: close)
-        // VoiceOver's adjustments never end a drag, and the color picker never says it's done, so
-        // what they leave is saved as the list goes.
+        // VoiceOver's adjustments never end a drag, and the color picker's colors aren't saved as it
+        // closes, so what they leave is saved as the list goes.
         .onDisappear(perform: endStyling)
         .toolbar {
             // Its reorder grips are the only sign that a row can be dragged. Hidden, not disabled, with

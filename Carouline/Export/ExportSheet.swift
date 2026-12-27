@@ -13,6 +13,7 @@ struct ExportSheet: View {
     let library: ProjectLibrary
     @State private var phase = Phase.preparing
     @State private var saving = SaveState.idle
+    @State private var sharing = SystemPresentation()
     /// How tall the title bar and the content are, which the sheet and the popover fit, rather than
     /// leaving blank space below the buttons. A stand-in until the first layout measures it.
     @State private var height: CGFloat = 480
@@ -119,11 +120,18 @@ struct ExportSheet: View {
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(!canSave)
-                ShareLink(items: result?.files ?? []) {
+                Button {
+                    sharing.present()
+                } label: {
                     Label("Share…", systemImage: "square.and.arrow.up")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.glass)
+                .presentsSystem(sharing) { finish in
+                    let activities = UIActivityViewController(activityItems: result?.files ?? [], applicationActivities: nil)
+                    activities.completionWithItemsHandler = { _, _, _, _ in finish() }
+                    return activities
+                }
                 .disabled(result == nil)
                 .accessibilityHint("Sends every slide, in order, to another app")
             }

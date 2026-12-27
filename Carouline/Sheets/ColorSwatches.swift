@@ -10,9 +10,10 @@ struct ColorSwatches: View {
     let title: String
     @Binding var color: RGBColor
     /// Runs once a swatch is picked, for a sheet that saves then. The system picker's colors come
-    /// a stream at a time as it's dragged across, with no sign of the last, so they're left for
-    /// the sheet to save as its edit ends.
+    /// a stream at a time as it's dragged across, so they're left for the sheet to save as its
+    /// edit ends.
     var onCommit: () -> Void = {}
+    @State private var picking = SystemPresentation()
 
     /// White and black, which most carousels use, and the icon's lavender and mint.
     static let swatches: [(name: String, color: RGBColor)] = [
@@ -23,7 +24,27 @@ struct ColorSwatches: View {
     ]
 
     var body: some View {
-        ColorPicker(title, selection: picked, supportsOpacity: false)
+        Button {
+            picking.present()
+        } label: {
+            LabeledContent(title) {
+                // Only for its look, since it never says it opened the system's picker. That opens
+                // from the well, as the system's own does, or an iPad's popover covers the slide
+                // being colored.
+                ColorPicker(title, selection: .constant(color.color), supportsOpacity: false)
+                    .labelsHidden()
+                    .allowsHitTesting(false)
+                    .presentsSystem(picking) { finish in
+                        picker(finish)
+                    }
+            }
+            // At the largest text sizes it's only as wide as its title.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(.rect)
+            .accessibilityRepresentation { Text(title) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(color.uiColor.accessibilityName)
         HStack(spacing: 12) {
             ForEach(Self.swatches, id: \.name) { swatch in
                 SwatchButton(name: swatch.name, color: swatch.color, isSelected: color == swatch.color) {
@@ -34,11 +55,28 @@ struct ColorSwatches: View {
         }
     }
 
-    private var picked: Binding<Color> {
-        Binding {
-            color.color
-        } set: { picked in
-            color = RGBColor(UIColor(picked))
+    private func picker(_ finish: @escaping () -> Void) -> UIViewController {
+        let picker = Picker()
+        picker.title = title
+        picker.supportsAlpha = false
+        picker.selectedColor = color.uiColor
+        picker.onPick = { color = RGBColor($0) }
+        picker.onFinish = finish
+        picker.delegate = picker
+        return picker
+    }
+
+    /// The system's picker, as its own delegate, which it holds weakly.
+    private final class Picker: UIColorPickerViewController, UIColorPickerViewControllerDelegate {
+        var onPick: (UIColor) -> Void = { _ in }
+        var onFinish: () -> Void = {}
+
+        func colorPickerViewController(_ viewController: UIColorPickerViewController, didSelect color: UIColor, continuously: Bool) {
+            onPick(color)
+        }
+
+        func colorPickerViewControllerDidFinish(_ viewController: UIColorPickerViewController) {
+            onFinish()
         }
     }
 }
