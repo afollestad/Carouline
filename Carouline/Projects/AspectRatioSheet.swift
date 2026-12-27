@@ -103,6 +103,8 @@ struct AspectRatioSheet: View {
                     draft: $draft,
                     isFull: detent == .large || verticalSizeClass == .compact,
                     canSave: presets.canSave,
+                    // A docked keyboard raises it to full height with the detent left at half.
+                    onType: { detent = .large },
                     onCreate: create
                 )
             }

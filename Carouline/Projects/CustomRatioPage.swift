@@ -13,8 +13,11 @@ struct CustomRatioPage: View {
     let isFull: Bool
     /// Whether the shape can be saved as a preset, which a newer build's presets file stops.
     let canSave: Bool
+    /// Runs as a field takes focus, before the keyboard shows.
+    let onType: () -> Void
     let onCreate: (AspectRatio) -> Void
     @FocusState private var focusedField: NumberField?
+    @FocusState private var isNaming: Bool
     private static let presetNameRow = "presetName"
     /// The focused field's selection, all of its text as it takes focus.
     @State private var selection: TextSelection?
@@ -92,6 +95,7 @@ struct CustomRatioPage: View {
                                 // VoiceOver reads the row's label for it.
                                 TextField("Preset name", text: $draft.presetName, prompt: Text("Optional"))
                                     .multilineTextAlignment(.trailing)
+                                    .focused($isNaming)
                             }
                             .id(Self.presetNameRow)
                         }
@@ -117,6 +121,11 @@ struct CustomRatioPage: View {
             .scrollDismissesKeyboard(.interactively)
             .onChange(of: focusedField) { _, field in
                 selectAll(of: field)
+            }
+            .onChange(of: focusedField != nil || isNaming) { _, isTyping in
+                if isTyping {
+                    onType()
+                }
             }
             .onChange(of: draft.savesPreset) { _, savesPreset in
                 guard savesPreset else {
@@ -249,7 +258,7 @@ private struct ShapePreview: View {
     Color.clear
         .sheet(isPresented: .constant(true)) {
             NavigationStack {
-                CustomRatioPage(draft: $draft, isFull: false, canSave: true) { _ in }
+                CustomRatioPage(draft: $draft, isFull: false, canSave: true, onType: {}, onCreate: { _ in })
             }
             .presentationDetents([.medium, .large])
             .foregroundStyle(Color.primary)
