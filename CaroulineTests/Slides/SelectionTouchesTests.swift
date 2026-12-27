@@ -252,6 +252,22 @@ struct SelectionTouchesTests {
         #expect(touches.segment.magnification == 1.5)
     }
 
+    /// The pinch and the twist are reported apart, each with only its own value.
+    @Test func aTrackpadPinchAndTwistKeepEachOther() {
+        var touches = SelectionTouches()
+
+        touches.updateIndirect(magnification: 1.5, rotation: nil, at: .zero)
+        touches.updateIndirect(magnification: nil, rotation: 0.2, at: .zero)
+
+        #expect(touches.pinch?.magnification == 1.5)
+        #expect(touches.segment.magnification == 1.5)
+
+        touches.updateIndirect(magnification: 1.6, rotation: nil, at: .zero)
+
+        #expect(touches.pinch?.magnification == 1.6)
+        #expect(touches.pinch?.rotation == 0.2)
+    }
+
     /// A finger's own pinch counts while one is down, and a trackpad's values, which still
     /// arrive for a moment after fingers moved the selection, change nothing then.
     @Test func aTrackpadPinchIsIgnoredWhileOrAfterFingersMove() {

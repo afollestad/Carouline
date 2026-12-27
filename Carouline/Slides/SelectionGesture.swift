@@ -68,8 +68,8 @@ final class SelectionGestureTracker {
     /// The fingers' segment the photo was last framed in, so it frames afresh from the crop it's
     /// at once they change.
     var photoSegment: Int?
-    /// Whether the gesture's `claim` is under way, which outlasts the last finger for a moment,
-    /// and alone carries a trackpad's pinch.
+    /// Whether the gesture's `pinch` or `turn` is under way, which outlasts the last finger for a
+    /// moment, and alone carries a trackpad's pinch.
     var isClaiming = false
     /// Whether a finger scrolled the strip during the gesture, which then leaves the selection
     /// alone, so a second finger landing doesn't pinch it as the strip slides by.
@@ -138,9 +138,10 @@ struct SelectionGesture: ViewModifier {
     /// how far it went.
     let scrollAlong: (_ slideID: UUID, _ distance: CGFloat) -> CGFloat
     @State private var tracker = SelectionGestureTracker()
-    /// Whether `claim` is under way, which SwiftUI resets however it ends, as when the system
-    /// cancels it without `onEnded`. A finger lifting ends it early, while others carry on.
-    @GestureState private var isClaiming = false
+    /// Whether `pinch` and `turn` are under way, which SwiftUI resets however they end, as when the
+    /// system cancels one without `onEnded`. A finger lifting ends them early, while others carry on.
+    @GestureState private var isPinching = false
+    @GestureState private var isTurning = false
 
     /// The space the gesture's locations are in, which the cards report their frames in. A name
     /// rather than the space itself, which the cards' `Sendable` measurements can't capture.
@@ -151,9 +152,10 @@ struct SelectionGesture: ViewModifier {
         // they began only in that view's own.
         content
             .coordinateSpace(.named(Self.space))
-            .highPriorityGesture(claim, isEnabled: isEnabled)
+            .highPriorityGesture(pinch, isEnabled: isEnabled)
+            .simultaneousGesture(turn, isEnabled: isEnabled)
             .gesture(TouchTracking(space: Self.space, isEnabled: isEnabled, onTouches: track, claims: claimsTouches))
-            .onChange(of: isClaiming) { _, isClaiming in
+            .onChange(of: isPinching || isTurning) { _, isClaiming in
                 tracker.isClaiming = isClaiming
                 if !isClaiming, tracker.touches.isEmpty {
                     end()
@@ -175,31 +177,47 @@ struct SelectionGesture: ViewModifier {
             }
     }
 
-    /// Claims a pinch or a twist ahead of the slides' taps. The fingers' moves come from
-    /// `TouchTracking`, since these end or reset as a finger lifts or lands; its values only start
-    /// the move, and carry a trackpad's pinch, which reports no fingers. No drag, which, given
-    /// priority, would hold the strip's scrolling back even for a drag off the selection.
-    private var claim: some Gesture {
-        SimultaneousGesture(MagnifyGesture(), RotateGesture())
-            .updating($isClaiming) { _, isClaiming, _ in
-                isClaiming = true
+    /// Claims a pinch ahead of the slides' taps. The fingers' moves come from `TouchTracking`, since
+    /// this and `turn` end or reset as a finger lifts or lands; their values only start the move,
+    /// and carry a trackpad's pinch, which reports no fingers. No drag, which, given priority, would
+    /// hold the strip's scrolling back even for a drag off the selection. Apart from `turn`, since a
+    /// `SimultaneousGesture` of the two never ends, or reports again, once fingers that pinched
+    /// without turning lift.
+    private var pinch: some Gesture {
+        MagnifyGesture()
+            .updating($isPinching) { _, isPinching, _ in
+                isPinching = true
             }
             .onChanged { value in
-                tracker.isClaiming = true
-                let magnify = value.first
-                let rotate = value.second
-                if let anchor = magnify?.startLocation ?? rotate?.startLocation, tracker.touches.takesIndirect {
-                    tracker.touches.updateIndirect(magnification: magnify?.magnification, rotation: rotate?.rotation.radians, at: anchor)
-                    update()
-                } else if !tracker.touches.isMoving {
-                    tracker.touches.claim()
-                    update()
-                }
+                claim(magnification: value.magnification, at: value.startLocation)
             }
     }
 
+    /// Alongside `pinch`, so either starts the move and both carry on. `TouchTracking` keeps a twist
+    /// from ending as a tap.
+    private var turn: some Gesture {
+        RotateGesture()
+            .updating($isTurning) { _, isTurning, _ in
+                isTurning = true
+            }
+            .onChanged { value in
+                claim(rotation: value.rotation.radians, at: value.startLocation)
+            }
+    }
+
+    private func claim(magnification: CGFloat? = nil, rotation: Double? = nil, at anchor: CGPoint) {
+        tracker.isClaiming = true
+        if tracker.touches.takesIndirect {
+            tracker.touches.updateIndirect(magnification: magnification, rotation: rotation, at: anchor)
+            update()
+        } else if !tracker.touches.isMoving {
+            tracker.touches.claim()
+            update()
+        }
+    }
+
     /// Takes the fingers that landed, moved or lifted on the strip, and ends the gesture with the
-    /// last one up, unless `claim` hasn't ended yet, which then ends it.
+    /// last one up, unless `pinch` or `turn` hasn't ended yet, which then ends it.
     private func track(_ touches: [SelectionTouches.Touch]) {
         // A click during a trackpad's pinch leaves the pinch to carry on.
         guard !tracker.touches.isIndirect else {

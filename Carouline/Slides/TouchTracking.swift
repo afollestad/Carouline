@@ -106,7 +106,8 @@ final class TouchTrackingRecognizer: UIGestureRecognizer {
         }
         onChanges(changes)
         if down.isEmpty {
-            state = state == .possible ? .failed : .ended
+            // A twist can start the move with no touch after it but the fingers lifting together.
+            state = state == .possible && !claims() ? .failed : .ended
         } else if claims() {
             state = state == .possible ? .began : .changed
         }

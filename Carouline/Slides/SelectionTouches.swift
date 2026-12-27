@@ -165,9 +165,9 @@ nonisolated struct SelectionTouches {
         start = first.landing
     }
 
-    /// Takes a trackpad's pinch and twist so far, which it reports as no fingers at all, about
-    /// `anchor`. Only while no finger is down and none has moved the selection, whose own pinch
-    /// counts instead.
+    /// Takes a trackpad's pinch or twist so far, which it reports as no fingers at all, about
+    /// `anchor`, leaving the one that's nil as it was. Only while no finger is down and none has
+    /// moved the selection, whose own pinch counts instead.
     mutating func updateIndirect(magnification: CGFloat?, rotation: Double?, at anchor: CGPoint) {
         guard takesIndirect else {
             return
@@ -177,8 +177,9 @@ nonisolated struct SelectionTouches {
         if start == nil {
             start = anchor
         }
-        pinch = Pinch(magnification: magnification ?? 1, rotation: rotation)
-        segment = Segment(count: segment.count, anchor: anchor, magnification: magnification ?? 1)
+        let magnification = magnification ?? pinch?.magnification ?? 1
+        pinch = Pinch(magnification: magnification, rotation: rotation ?? pinch?.rotation)
+        segment = Segment(count: segment.count, anchor: anchor, magnification: magnification)
     }
 
     private mutating func sync(_ touches: [Touch]) {
