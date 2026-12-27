@@ -43,6 +43,7 @@ struct LayersSheet: View {
     @State private var pickedImage: PhotosPickerItem?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     /// Just the text field over the keyboard, so the slide stays in view while it's typed in: the
     /// title bar and the gap under it, the field's row, 55 pt at the default text size and growing
@@ -120,7 +121,8 @@ struct LayersSheet: View {
                 }
             }
         }
-        .environment(\.isLayersSheetFull, height == .large)
+        // A compact height, as on a phone on its side, shows it full whatever its detent.
+        .environment(\.isLayersSheetFull, height == .large || verticalSizeClass == .compact)
         .environment(\.layersSheetMargin, session.sheetMargin)
         .background {
             SheetInsetsReader { insets in

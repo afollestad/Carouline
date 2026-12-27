@@ -19,6 +19,7 @@ struct AspectRatioSheet: View {
     @State private var isEditing: Bool
     @State private var firstTile: CGRect = .zero
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private static let spacing: CGFloat = 12
 
@@ -97,7 +98,13 @@ struct AspectRatioSheet: View {
                 }
             }
             .navigationDestination(for: Page.self) { _ in
-                CustomRatioPage(draft: $draft, isFull: detent == .large, canSave: presets.canSave, onCreate: create)
+                // As on `LayersSheet`.
+                CustomRatioPage(
+                    draft: $draft,
+                    isFull: detent == .large || verticalSizeClass == .compact,
+                    canSave: presets.canSave,
+                    onCreate: create
+                )
             }
         }
         .presentationDetents(Set([.medium, .large, detent]), selection: $detent)
