@@ -11,7 +11,9 @@ struct SheetCloseItem: ToolbarContent {
     let action: () -> Void
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: .cancellationAction) {
+        // Not `.cancellationAction`, which on iOS 27 loses a pushed page its back button once a swipe
+        // back is let go of.
+        ToolbarItem(placement: .topBarLeading) {
             Button(role: .close, action: action)
                 .tint(Color.primary)
         }
